@@ -37,6 +37,11 @@ export enum CoinReason {
   // Guess the flash launcher (rama 58)
   FlashGuessCorrect = 23,
   FlashHint = 24,
+  // The flash extras on any question, paid when it's written (§17.19)
+  QuestionAnonymousAuthor = 25,
+  QuestionAnonymousVotes = 26,
+  QuestionCapsule = 27,
+  QuestionExtrasRefund = 28, // the question was deleted before it was played
 }
 
 // Coins paid by one request (POST daily/vote → coins).

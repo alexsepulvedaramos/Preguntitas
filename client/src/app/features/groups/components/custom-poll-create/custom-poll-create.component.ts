@@ -7,7 +7,6 @@ import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucidePlus, lucideX } from '@ng-icons/lucide';
 
 import { I18nService } from '../../../../core/i18n/i18n.service';
-import { HlmCheckboxImports } from '@spartan-ng/helm/checkbox';
 
 const MIN_OPTIONS = 2;
 const MAX_OPTIONS = 8;
@@ -16,7 +15,7 @@ const MAX_OPTIONS = 8;
 // min/max selections allowed per voter (single vs multi-select).
 @Component({
   selector: 'app-custom-poll-create',
-  imports: [HlmCheckboxImports, HlmButtonImports, HlmFieldImports, HlmInputImports, NgIcon],
+  imports: [HlmButtonImports, HlmFieldImports, HlmInputImports, NgIcon],
   providers: [provideIcons({ lucidePlus, lucideX })],
   templateUrl: './custom-poll-create.component.html',
 })
@@ -24,9 +23,8 @@ export class CustomPollCreateComponent {
   public readonly options = model<string[]>(['', '']);
   public readonly minSelections = model(1);
   public readonly maxSelections = model(1);
-  public readonly allowOther = model(false);
-  // Which part to render (rama 50): the options stay in view, the settings fold under
-  // "Más opciones".
+  // Which part to render: the options in step 1, the answer limits under «Varias respuestas»
+  // in step 2 (1.36.0).
   public readonly part = input<'all' | 'options' | 'settings'>('all');
   protected readonly t = inject(I18nService).t;
 
@@ -68,7 +66,4 @@ export class CustomPollCreateComponent {
     if (max < this.minSelections()) this.minSelections.set(max);
   }
 
-  toggleAllowOther() {
-    this.allowOther.set(!this.allowOther());
-  }
 }

@@ -69,6 +69,9 @@ namespace VayaPreguntita.API.Profiles
 
             metadata.NoSelfVote =
                 source.NoSelfVote && Helpers.QuestionMetadataBuilder.SupportsNoSelfVote(source.Type);
+            metadata.AnonymousAuthor = source.AnonymousAuthor;
+            metadata.AnonymousVotes = source.AnonymousVotes;
+            metadata.CapsuleDays = source.CapsuleDays;
 
             return metadata;
         }

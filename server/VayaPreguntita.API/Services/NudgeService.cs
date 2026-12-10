@@ -145,9 +145,16 @@ public class NudgeService(
         var entry = await context
             .DailyEntries.Where(d => d.GroupId == groupId && d.ActivatedAt != null)
             .OrderByDescending(d => d.Date)
-            .Select(d => new { d.QuestionId, d.Date, d.Group.DailyQuestionTime })
+            .Select(d => new
+            {
+                d.QuestionId,
+                d.Date,
+                d.Group.DailyQuestionTime,
+                d.Question.Metadata.AnonymousVotes,
+            })
             .FirstOrDefaultAsync();
-        return entry == null
+        // Nor a daily question with anonymous votes (§17.19).
+        return entry == null || entry.AnonymousVotes
             ? null
             : new OpenQuestion(entry.QuestionId, DailyClock.ToUtc(entry.Date.AddDays(1), entry.DailyQuestionTime));
     }

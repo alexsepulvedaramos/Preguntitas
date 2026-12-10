@@ -142,8 +142,8 @@ function summarize(events, text) {
   if (flashes.length === 1) lines.push(`⚡ ${flashes[0].body}`);
   else flashes.forEach((e) => lines.push(`⚡ ${e.actor ? text.flash(e.actor) : text.flashAnonymous}`));
 
-  // Time capsules (rama 50): each opened one keeps its own text.
-  events.filter((e) => e.kind === 'flash_capsule_opened').forEach((e) => lines.push(`⏳ ${e.body}`));
+  // Time capsules (rama 50, §17.19): each opened one keeps its own text.
+  events.filter((e) => e.kind === 'flash_capsule_opened' || e.kind === 'daily_capsule_opened').forEach((e) => lines.push(`⏳ ${e.body}`));
 
   const voters = unique(events.filter((e) => e.kind === 'user_voted').map((e) => e.actor));
   if (voters.length) lines.push(`🗳️ ${text.voted(listNames(voters, text), voters.length)}`);

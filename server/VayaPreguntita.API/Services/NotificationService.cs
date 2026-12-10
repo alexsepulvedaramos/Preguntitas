@@ -142,6 +142,22 @@ public class NotificationService(
                 ));
         });
 
+    // A daily question's time capsule (§17.19): to every member, opening that day in the history.
+    public Task SendDailyCapsuleOpenedAsync(int groupId, string groupName, DateOnly date, string questionText) =>
+        RunLoggedAsync("daily_capsule_opened", groupId, async context =>
+        {
+            var recipients = await GetEligibleMembersAsync(context, groupId, excludeUserId: null, pref => pref.NewQuestion);
+            var text = Shorten(questionText);
+            var shown = date.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
+            await SendLocalizedAsync(context, recipients, SummaryTtl, lang =>
+                BuildPayload(
+                    ServerText.Push.CapsuleOpenedTitle(lang, groupName),
+                    ServerText.Push.DailyCapsuleOpenedBody(lang, shown, text),
+                    groupId, groupName, "daily_capsule_opened", lang,
+                    url: $"/groups/{groupId}/history?date={date:yyyy-MM-dd}"
+                ));
+        });
+
     // Opens the group page straight on that month's story.
     // Not tied to a group: groupId 0 keeps it apart from every group's merged notification.
     public Task SendSeasonalItemAsync(string itemKey, int price, int daysLeft) =>

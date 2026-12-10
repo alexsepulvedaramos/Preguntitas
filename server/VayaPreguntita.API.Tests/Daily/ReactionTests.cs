@@ -74,7 +74,7 @@ public class ReactionTests(DatabaseFixture fixture) : DomainTestBase(fixture)
             Times.Once);
 
         await using var db = NewContext();
-        var results = await new QuestionsService(db, TestMapper.Instance, Clock).GetByDateAsync(s.Group.Id, s.Group["ana"], Today);
+        var results = await new QuestionsService(db, TestMapper.Instance, Clock, NewCoinService(db)).GetByDateAsync(s.Group.Id, s.Group["ana"], Today);
         var bea = results!.FreeTextResponses.Single(r => r.UserId == s.Group["bea"]);
         bea.VoteId.Should().Be(s.BeaAnswerId);
         bea.Reactions.Should().ContainSingle(r => r.Emoji == "fire");

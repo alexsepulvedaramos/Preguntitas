@@ -86,7 +86,9 @@ public class DailyService(
             UserHasVoted = hasVoted,
             // The open question activated at Date@T and closes 24 h later, at (Date+1)@T.
             ClosesAt = DailyClock.ToUtc(openEntry.Date.AddDays(1), group.DailyQuestionTime),
-            VoterIds = voterIds,
+            // With anonymous votes (§17.19) not even who has voted is shown, as on a flash.
+            VoterIds = openEntry.Question.Metadata.AnonymousVotes ? [] : voterIds,
+            VoteCount = voterIds.Count,
             MemberCount = group.Members.Count,
             DecidedByChance = AuthorGuessRules.DecidedByChance(openEntry),
         };
@@ -95,6 +97,7 @@ public class DailyService(
         {
             state.Status = "results";
             state.Results = await CalculateResultsAsync(openEntry.Question);
+            QuestionExtras.Apply(state.Results, openEntry, userId, DailyClock.UtcNow(clock));
             state.Guess = await authorGuessService.GetStateAsync(openEntry, userId);
             state.CanChangeVote = !await context.VoteChanges.AnyAsync(c =>
                 c.QuestionId == openEntry.QuestionId && c.UserId == userId
@@ -363,7 +366,12 @@ public class DailyService(
 
             existing.Text = dto.NewQuestion.Text;
             existing.Type = dto.NewQuestion.Type;
+            // The extras were paid when the question was created (§17.19): an edit keeps them.
+            var paidExtras = existing.Metadata;
             existing.Metadata = QuestionMetadataBuilder.Build(dto.NewQuestion);
+            existing.Metadata.AnonymousAuthor = paidExtras.AnonymousAuthor;
+            existing.Metadata.AnonymousVotes = paidExtras.AnonymousVotes;
+            existing.Metadata.CapsuleDays = paidExtras.CapsuleDays;
             if (reworded)
                 existing.TextTranslations = [];
             existing.Options.Clear();
@@ -414,8 +422,17 @@ public class DailyService(
                     .ToList();
             }
 
+            // Extras (§17.19) are paid now by the author; the caller's transaction rolls the
+            // question back when the coins run short.
+            var bill = QuestionExtras.Bill(created.Metadata);
+            if (bill.Count > 0 && await coinService.GetBalanceAsync(userId) < bill.Sum(b => b.Price))
+                return (null, SelectResult.NotEnoughCoins);
+
             context.Questions.Add(created);
             await context.SaveChangesAsync();
+            foreach (var (reason, price) in bill)
+                if (!await coinService.SpendAsync(userId, reason, price, group.Id, created.Id))
+                    return (null, SelectResult.NotEnoughCoins);
             return (created, SelectResult.Success);
         }
 
@@ -527,10 +544,11 @@ public class DailyService(
 
         var group = await context.Groups.FindAsync(groupId);
         var voter = await context.Users.FindAsync(userId);
-        if (group != null && voter != null)
+        if (group != null && voter != null && !question.Metadata.AnonymousVotes)
             _ = notificationService.SendUserVotedAsync(groupId, userId, group.Name, voter.Username);
 
         var results = await CalculateResultsAsync(question);
+        QuestionExtras.Apply(results, openEntry, userId, DailyClock.UtcNow(clock));
         return (
             VoteResult.Success,
             new VoteResponseDto
@@ -744,6 +762,10 @@ public class DailyService(
                 SelectionKind = SelectionKind.Auto,
                 PreselectedAt = nowUtc,
                 ActivatedAt = activateImmediately ? nowUtc : null,
+                ResultsHiddenUntil =
+                    activateImmediately && question.Metadata.CapsuleDays is int days
+                        ? nowUtc.AddDays(days)
+                        : null,
             }
         );
 

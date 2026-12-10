@@ -464,6 +464,7 @@ public class StreakService(
                 d.GroupId == groupId
                 && d.ActivatedAt != null
                 && d.Id != openEntryId
+                && (d.ResultsHiddenUntil == null || d.ResultsHiddenUntil <= nowUtc)
                 && d.SelectionKind != SelectionKind.Auto
                 && d.Question.Type == QuestionType.Deathmatch
             )

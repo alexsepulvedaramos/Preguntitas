@@ -51,7 +51,10 @@ public class MappingProfile : Profile
         CreateMap<Question, QuestionDto>()
             .ForMember(dest => dest.Text, opt => opt.MapFrom(src => ContentTranslations.Pick(src.Text, src.TextTranslations)))
             .ForMember(dest => dest.IsMine, opt => opt.Ignore()) // depends on the caller, set by the service
-            .ForMember(dest => dest.Teams, opt => opt.MapFrom(src => src.Metadata.Teams));
+            .ForMember(dest => dest.Teams, opt => opt.MapFrom(src => src.Metadata.Teams))
+            .ForMember(dest => dest.AnonymousAuthor, opt => opt.MapFrom(src => src.Metadata.AnonymousAuthor))
+            .ForMember(dest => dest.AnonymousVotes, opt => opt.MapFrom(src => src.Metadata.AnonymousVotes))
+            .ForMember(dest => dest.CapsuleDays, opt => opt.MapFrom(src => src.Metadata.CapsuleDays));
 
         CreateMap<Question, QuestionToVoteDto>()
             .ForMember(dest => dest.Text, opt => opt.MapFrom(src => ContentTranslations.Pick(src.Text, src.TextTranslations)))
@@ -85,6 +88,9 @@ public class MappingProfile : Profile
             )
             .ForMember(dest => dest.AllowOther, opt => opt.MapFrom(src => src.Metadata.AllowOther))
             .ForMember(dest => dest.NoSelfVote, opt => opt.MapFrom(src => src.Metadata.NoSelfVote))
+            .ForMember(dest => dest.AnonymousAuthor, opt => opt.MapFrom(src => src.Metadata.AnonymousAuthor))
+            .ForMember(dest => dest.AnonymousVotes, opt => opt.MapFrom(src => src.Metadata.AnonymousVotes))
+            .ForMember(dest => dest.CapsuleDays, opt => opt.MapFrom(src => src.Metadata.CapsuleDays))
             .ForMember(dest => dest.Teams, opt => opt.MapFrom(src => src.Metadata.Teams));
 
         // Basic user info mapping

@@ -62,6 +62,7 @@ public class DailyController(
             SelectResult.Success => Ok(new SelectResponseDto { Coins = coins }),
             SelectResult.NotYourTurn => Forbid(),
             SelectResult.RaceLost => Conflict(ServerText.RaceLost),
+            SelectResult.NotEnoughCoins => Conflict(ServerText.NotEnoughCoins),
             SelectResult.QuestionNotFound => NotFound(ServerText.QuestionNotInPool),
             SelectResult.InvalidQuestion => BadRequest(ServerText.QuestionNotValidForGroup),
             SelectResult.AlreadyActivated => BadRequest(ServerText.QuestionAlreadyActive),
@@ -87,6 +88,7 @@ public class DailyController(
         {
             SelectResult.Success => Ok(new SelectResponseDto { Coins = coins }),
             SelectResult.RaceLost => Conflict(ServerText.RaceLost),
+            SelectResult.NotEnoughCoins => Conflict(ServerText.NotEnoughCoins),
             _ => Forbid(),
         };
     }

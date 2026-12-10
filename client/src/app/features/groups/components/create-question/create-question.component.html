@@ -1,253 +1,331 @@
 <div class="flex flex-col gap-4">
-  <!-- Question type: one tile per type with its glyph (UX audit), the chosen type's
-       explanation right below -->
-  <div class="flex flex-col gap-2">
-    <span id="question-type-label" class="text-sm font-medium text-foreground">{{ t('createQuestion.type') }}</span>
-    <div class="grid grid-cols-3 gap-2" role="radiogroup" aria-labelledby="question-type-label">
-      @for (option of types; track option) {
-        <button
-          type="button"
-          role="radio"
-          class="flex min-h-16 flex-col items-center justify-center gap-1 rounded-default border-2 px-1 py-2 text-center text-xs font-semibold leading-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          [class]="type() === option ? 'border-accent bg-accent/15 text-foreground' : 'border-border bg-card text-muted-foreground hover:border-primary/40 hover:text-foreground'"
-          [attr.aria-checked]="type() === option"
-          (click)="onTypeChange(option)"
-        >
-          <app-glyph [name]="QUESTION_TYPE_GLYPH[option]" size="sm" [bare]="type() !== option" />
-          {{ t(QUESTION_TYPE_LABELS[option]) }}
-        </button>
-      }
-    </div>
-    <p class="text-xs leading-snug text-muted-foreground" aria-live="polite">{{ description() }}</p>
+  <!-- Two steps (1.36.0): 1) the question, 2) its settings, extras and how to send it -->
+  <div class="flex justify-end gap-1" role="img" [attr.aria-label]="t('createQuestion.stepOf', { n: step() })">
+    <span class="h-1.5 rounded-full transition-all" [class]="step() === 1 ? 'w-4 bg-primary' : 'w-1.5 bg-border'"></span>
+    <span class="h-1.5 rounded-full transition-all" [class]="step() === 2 ? 'w-4 bg-primary' : 'w-1.5 bg-border'"></span>
   </div>
 
-  <hlm-field class="grid gap-1.5">
-    <label hlmFieldLabel for="questionText" class="text-sm font-medium text-foreground"
-      >{{ t('createQuestion.question') }} <span class="text-destructive" aria-hidden="true">*</span></label
-    >
-    <!-- Two lines so the example question fits on a phone -->
-    <textarea
-      hlmTextarea
-      id="questionText"
-      rows="2"
-      [placeholder]="placeholder()"
-      maxlength="200"
-      [value]="text()"
-      (input)="onTextChange($any($event.target).value)"
-      (keydown.enter)="$event.preventDefault()"
-      (blur)="textTouched.set(true)"
-      class="min-h-0 w-full resize-none bg-background border-input text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-    ></textarea>
-    @if (!textValid() && textTouched()) {
-      <hlm-field-error>{{ t('createQuestion.textError') }}</hlm-field-error>
-    }
-  </hlm-field>
-
-  @switch (type()) {
-    @case (QuestionType.Superlative) {
-      <!-- Secondary settings fold away (rama 50) -->
-      <app-fold-section [title]="t('createQuestion.moreOptions')" [summary]="moreOptionsSummary()">
-        <div class="flex flex-col gap-4">
-          <app-no-self-vote-switch [(value)]="noSelfVote" />
-          <app-superlative-create
-            [members]="members()"
-            [(allowNobody)]="allowNobody"
-            [(blacklistedUserIds)]="blacklistedUserIds"
-          />
+  @if (step() === 1) {
+    <div class="flex flex-col gap-4" [class]="stepAnimation()">
+      <!-- Question type: one tile per type with its glyph, a short line on the chosen one -->
+      <div class="flex flex-col gap-2">
+        <div class="grid grid-cols-3 gap-2" role="radiogroup" [attr.aria-label]="t('createQuestion.type')">
+          @for (option of types; track option) {
+            <button
+              type="button"
+              role="radio"
+              class="flex min-h-16 flex-col items-center justify-center gap-1 rounded-default border-2 px-1 py-2 text-center text-xs font-semibold leading-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              [class]="type() === option ? 'border-accent bg-accent/15 text-foreground' : 'border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground'"
+              [attr.aria-checked]="type() === option"
+              (click)="onTypeChange(option)"
+            >
+              <app-glyph [name]="QUESTION_TYPE_GLYPH[option]" size="sm" [bare]="type() !== option" />
+              {{ t(QUESTION_TYPE_LABELS[option]) }}
+            </button>
+          }
         </div>
-      </app-fold-section>
-    }
-    @case (QuestionType.Deathmatch) {
-      <app-deathmatch-create [members]="members()" [(teams)]="teams" [showErrors]="typeTouched()" />
-      <!-- A 1-vs-1 sent as the daily pick or a flash is a duel (§17.15 item 6) -->
-      @if (showSelectButton() || flashOnly()) {
-        <app-duel-notice [teams]="teams()" [members]="members()" />
-      }
-      <app-fold-section [title]="t('createQuestion.moreOptions')" [summary]="moreOptionsSummary()">
-        <app-no-self-vote-switch [(value)]="noSelfVote" />
-      </app-fold-section>
-    }
-    @case (QuestionType.SecretPairing) {
-      <app-fold-section [title]="t('createQuestion.moreOptions')" [summary]="moreOptionsSummary()">
-        <app-no-self-vote-switch [(value)]="noSelfVote" />
-      </app-fold-section>
-    }
-    @case (QuestionType.Scale) {
-      <app-scale-create
-        [members]="members()"
-        [(targetUserId)]="targetUserId"
-      />
-    }
-    @case (QuestionType.CustomPoll) {
-      <app-custom-poll-create
-        part="options"
-        [(options)]="options"
-        [(minSelections)]="minSelections"
-        [(maxSelections)]="maxSelections"
-        [(allowOther)]="allowOther"
-      />
-      <app-fold-section [title]="t('createQuestion.moreOptions')" [summary]="moreOptionsSummary()">
-        <app-custom-poll-create
-          part="settings"
-          [(options)]="options"
-          [(minSelections)]="minSelections"
-          [(maxSelections)]="maxSelections"
-          [(allowOther)]="allowOther"
-        />
-      </app-fold-section>
-    }
-    @case (QuestionType.OpenText) {
-      <p class="text-sm text-muted-foreground">
-        {{ t('createQuestion.openTextNote') }}
-      </p>
-    }
-  }
+        <p class="text-xs leading-snug text-muted-foreground" aria-live="polite">{{ description() }}</p>
+      </div>
 
-  @if (typeTouched() && typeError(); as typeError) {
-    <p class="text-sm text-destructive">{{ t(typeError) }}</p>
-  }
-
-  @if (submitting()) {
-    <div class="flex items-center gap-2 text-sm text-muted-foreground">
-      <hlm-spinner class="size-4" />
-      {{ t('common.saving') }}
-    </div>
-  }
-
-  @if (error()) {
-    <p class="text-sm text-destructive">{{ error() }}</p>
-  }
-
-  <div class="flex flex-col gap-2">
-    @if (!isValid() && (textTouched() || typeTouched())) {
-      <p class="text-sm text-destructive">
-        @if (!textValid()) {
-          {{ t('createQuestion.writeToContinue') }}
-        } @else if (typeError(); as typeError) {
-          {{ t(typeError) }}
+      <hlm-field class="grid gap-1.5">
+        <label hlmFieldLabel for="questionText" class="sr-only">{{ t('createQuestion.question') }}</label>
+        <!-- Two lines so the example question fits on a phone -->
+        <textarea
+          hlmTextarea
+          id="questionText"
+          rows="2"
+          [placeholder]="placeholder()"
+          maxlength="200"
+          [value]="text()"
+          (input)="onTextChange($any($event.target).value)"
+          (keydown.enter)="$event.preventDefault()"
+          (blur)="textTouched.set(true)"
+          class="min-h-0 w-full resize-none bg-background border-input text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+        ></textarea>
+        @if (!textValid() && textTouched()) {
+          <hlm-field-error>{{ t('createQuestion.textError') }}</hlm-field-error>
         }
-      </p>
-    }
-    @if (overwriteQuestionId()) {
+      </hlm-field>
+
+      @switch (type()) {
+        @case (QuestionType.Deathmatch) {
+          <app-deathmatch-create [members]="members()" [(teams)]="teams" [showErrors]="typeTouched()" />
+          <!-- A 1-vs-1 sent as the daily pick or a flash is a duel (§17.15 item 6) -->
+          @if (showSelectButton() || flashOnly()) {
+            <app-duel-notice [teams]="teams()" [members]="members()" />
+          }
+        }
+        @case (QuestionType.Scale) {
+          <app-scale-create [members]="members()" [(targetUserId)]="targetUserId" />
+        }
+        @case (QuestionType.CustomPoll) {
+          <app-custom-poll-create
+            part="options"
+            [(options)]="options"
+            [(minSelections)]="minSelections"
+            [(maxSelections)]="maxSelections"
+          />
+        }
+      }
+
+      @if (typeTouched() && stepOneError(); as stepOneError) {
+        <p class="text-sm text-destructive">{{ t(stepOneError) }}</p>
+      }
+
       <button
         type="button"
         hlmBtn
-        class="w-full focus-visible:ring-2 focus-visible:ring-ring"
-        [disabled]="submitting()"
-        (click)="selectForTomorrow()"
+        class="w-full bg-accent text-accent-foreground transition-colors hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-ring"
+        (click)="next()"
       >
-        {{ t('createQuestion.confirmEdit') }}
+        {{ t('createQuestion.next') }}
       </button>
-    } @else {
-      @if (showSelectButton() && !flashOnly()) {
-        <button
-          type="button"
-          hlmBtn
-          class="relative w-full focus-visible:ring-2 focus-visible:ring-ring"
-          [disabled]="submitting()"
-          (click)="selectForTomorrow()"
-        >
-          {{ t('createQuestion.selectForTomorrow') }}
-          @if (selectReward(); as coins) {
-            <app-coin-badge [coins]="coins" />
+    </div>
+  } @else {
+    <div class="flex flex-col gap-5" [class]="stepAnimation()">
+      <!-- The question so far; tapping it goes back to change it -->
+      <button
+        type="button"
+        class="flex w-full min-w-0 items-center gap-3 rounded-default border border-border bg-card px-3 py-2.5 text-left transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        [attr.aria-label]="t('createQuestion.editAria')"
+        (click)="back()"
+      >
+        <app-glyph [name]="QUESTION_TYPE_GLYPH[type()]" size="xs" />
+        <span class="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">{{ text().trim() }}</span>
+        <span class="text-sm font-semibold text-primary-text">{{ t('createQuestion.edit') }}</span>
+      </button>
+
+      @if (hasSettings()) {
+        <section class="flex flex-col">
+          <h3 class="mb-1 font-display text-lg italic tracking-tight text-foreground">{{ t('createQuestion.settings') }}</h3>
+          @switch (type()) {
+            @case (QuestionType.Superlative) {
+              <app-setting-switch [label]="t('createQuestion.noSelfVote')" [(value)]="noSelfVote" />
+              <app-setting-switch [label]="t('createQuestion.allowNobody')" [(value)]="allowNobody" />
+              <app-setting-switch [label]="t('createQuestion.exclude')" [(value)]="showExclude" />
+              @if (showExclude()) {
+                <div class="flex flex-wrap gap-2 py-2">
+                  @for (member of excludable(); track member.id) {
+                    <button
+                      type="button"
+                      hlmBtn
+                      variant="outline"
+                      size="sm"
+                      class="rounded-full transition-colors focus-visible:ring-2 focus-visible:ring-ring"
+                      [class]="blacklistedUserIds().includes(member.id) ? 'border-accent bg-accent/15' : ''"
+                      [attr.aria-pressed]="blacklistedUserIds().includes(member.id)"
+                      (click)="toggleExcluded(member.id)"
+                    >
+                      <app-user-name [name]="member.username" />
+                    </button>
+                  }
+                </div>
+              }
+            }
+            @case (QuestionType.SecretPairing) {
+              <app-setting-switch [label]="t('createQuestion.noSelfVote')" [(value)]="noSelfVote" />
+            }
+            @case (QuestionType.Deathmatch) {
+              <app-setting-switch [label]="t('createQuestion.noSelfVoteTeam')" [(value)]="noSelfVote" />
+            }
+            @case (QuestionType.CustomPoll) {
+              <app-setting-switch
+                [label]="t('createQuestion.multipleAnswers')"
+                [value]="multipleAnswers()"
+                (valueChange)="setMultipleAnswers($event)"
+              />
+              @if (multipleAnswers()) {
+                <app-custom-poll-create
+                  class="py-2"
+                  part="settings"
+                  [(options)]="options"
+                  [(minSelections)]="minSelections"
+                  [(maxSelections)]="maxSelections"
+                />
+              }
+              <app-setting-switch [label]="t('createQuestion.allowOther')" [(value)]="allowOther" />
+            }
           }
-        </button>
-      }
-      @if (!flashOnly()) {
-        <button
-          type="button"
-          hlmBtn
-          [variant]="showSelectButton() ? 'secondary' : 'default'"
-          class="w-full focus-visible:ring-2 focus-visible:ring-ring"
-          [disabled]="submitting()"
-          (click)="saveToPool()"
-        >
-          {{ showSelectButton() ? t('createQuestion.saveWithoutSelecting') : t('createQuestion.save') }}
-        </button>
+        </section>
       }
 
-      <!-- Flash question (rama 44, §17.11): pay to send it right now instead. The only action
-           when the form was opened from the group's flash button (§17.15). -->
-      <div class="flex flex-col gap-1.5" [class]="flashOnly() ? '' : 'mt-2 border-t border-border pt-3'">
-        <!-- Anonymous and time-capsule add-ons (rama 50), in the form opened from "Lanzar flash" -->
-        @if (flashOnly()) {
-          <app-flash-options
-            class="mb-2"
+      <!-- The extras were paid when the question was created: an edit keeps them as they are -->
+      @if (!overwriteQuestionId()) {
+        <section class="flex flex-col gap-2">
+          <h3 class="font-display text-lg italic tracking-tight text-foreground">{{ t('createQuestion.extras') }}</h3>
+          <app-question-extras
+            [relative]="!flashOnly()"
             [(anonymousAuthor)]="anonymousAuthor"
             [(anonymousVotes)]="anonymousVotes"
             [(capsuleOpensOn)]="capsuleOpensOn"
           />
-        }
-        <hlm-alert-dialog #flashDlg="hlmAlertDialog">
+        </section>
+      }
+
+      @if (typeTouched() && typeError(); as typeError) {
+        <p class="text-sm text-destructive">{{ t(typeError) }}</p>
+      }
+      @if (error()) {
+        <p class="text-sm text-destructive">{{ error() }}</p>
+      }
+
+      <div class="flex flex-col gap-2">
+        @if (overwriteQuestionId()) {
           <button
             type="button"
             hlmBtn
-            variant="outline"
-            class="w-full gap-1.5 border-flash-border text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-            [class]="ownedFlashes() > 0 ? 'bg-flash/30 hover:bg-flash/40' : 'bg-flash/10 hover:bg-flash/20'"
-            [disabled]="submitting() || flashMissing() > 0"
-            (click)="askLaunchFlash(flashDlg)"
+            class="w-full bg-accent text-accent-foreground transition-colors hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-ring"
+            [disabled]="submitting()"
+            (click)="selectForTomorrow()"
           >
-            <ng-icon hlm name="lucideZap" class="text-flash-foreground" />
-            @if (ownedFlashes() > 0 && addOnsPrice() > 0) {
-              <app-coin-text [text]="t('flash.useOwnedPlus', { count: ownedFlashes(), price: addOnsPrice() })" />
-            } @else if (ownedFlashes() > 0) {
-              {{ t('inventory.use', { count: ownedFlashes() }) }}
-            } @else {
-              <app-coin-text [text]="t('flash.sendNow', { price: flashPrice() })" />
+            @if (submitting()) {
+              <hlm-spinner class="size-4" />
             }
+            {{ t('createQuestion.confirmEdit') }}
           </button>
-          <ng-template hlmAlertDialogPortal>
-            <hlm-alert-dialog-content>
-              <hlm-alert-dialog-header>
-                <h3 hlmAlertDialogTitle>
-                  <app-coin-text [text]="ownedFlashes() > 0 && addOnsPrice() === 0 ? t('flash.confirmTitleOwned') : t('flash.confirmTitle', { price: flashPrice() })" />
-                </h3>
-                <p hlmAlertDialogDescription>{{ t('flash.confirmText') }}</p>
-              </hlm-alert-dialog-header>
-              @if (anonymousAuthor() || anonymousVotes() || capsuleOpensOn()) {
-                <ul class="flex flex-col gap-1.5 text-sm text-foreground">
-                  @if (anonymousAuthor()) {
-                    <li class="flex items-center gap-2">
-                      <app-glyph name="anonymous" size="xs" />
-                      {{ t('flash.confirmAnonymousAuthor') }}
-                    </li>
-                  }
-                  @if (anonymousVotes()) {
-                    <li class="flex items-center gap-2">
-                      <app-glyph name="secretVotes" size="xs" />
-                      {{ t('flash.confirmAnonymousVotes') }}
-                    </li>
-                  }
-                  @if (capsuleOpensOn()) {
-                    <li class="flex items-center gap-2">
-                      <app-glyph name="capsule" size="xs" />
-                      {{ t('flash.confirmCapsule', { date: capsuleOpeningLabel() }) }}
-                    </li>
-                  }
-                </ul>
-              }
-              @if (type() === QuestionType.Deathmatch && !(showSelectButton() || flashOnly())) {
-                <app-duel-notice [teams]="teams()" [members]="members()" />
-              }
-              <hlm-alert-dialog-footer>
-                <button hlmAlertDialogCancel>{{ t('common.cancel') }}</button>
-                <button hlmAlertDialogAction (click)="flashDlg.close(); launchFlash()">
-                  <app-glyph name="flash" size="xs" untinted />
-                  {{ t('flash.confirm') }}
-                </button>
-              </hlm-alert-dialog-footer>
-            </hlm-alert-dialog-content>
-          </ng-template>
-        </hlm-alert-dialog>
-        <p class="text-center text-xs text-muted-foreground">
-          @if (flashMissing() > 0) {
-            <app-coin-text [text]="t('flash.missing', { count: flashMissing() })" />
-          } @else if (!flashOnly()) {
-            {{ t('flash.sendNowHint') }}
+        } @else {
+          @if (!flashOnly()) {
+            @if (showSelectButton()) {
+              <button
+                type="button"
+                hlmBtn
+                class="relative w-full gap-2 bg-accent text-accent-foreground transition-colors hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-ring"
+                [disabled]="submitting() || extrasMissing() > 0"
+                (click)="askPay('select', payDlg)"
+              >
+                @if (submitting() && pendingAction() === 'select') {
+                  <hlm-spinner class="size-4" />
+                }
+                {{ t('createQuestion.selectForTomorrow') }}
+                @if (addOnsPrice() > 0) {
+                  <app-coin-text class="rounded-full bg-foreground/10 px-2 py-0.5 text-xs" [text]="t('coins.amount', { coins: addOnsPrice() })" />
+                } @else if (selectReward(); as coins) {
+                  <app-coin-badge [coins]="coins" />
+                }
+              </button>
+            }
+            <div class="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                hlmBtn
+                [variant]="showSelectButton() ? 'secondary' : 'default'"
+                class="w-full transition-colors focus-visible:ring-2 focus-visible:ring-ring"
+                [disabled]="submitting() || extrasMissing() > 0"
+                (click)="askPay('save', payDlg)"
+              >
+                @if (submitting() && pendingAction() === 'save') {
+                  <hlm-spinner class="size-4" />
+                }
+                {{ t('createQuestion.saveShort') }}
+              </button>
+              <ng-container [ngTemplateOutlet]="flashButton" />
+            </div>
+          } @else {
+            <ng-container [ngTemplateOutlet]="flashButton" />
           }
-        </p>
+          @if (extrasMissing() > 0 && !flashOnly()) {
+            <p class="text-center text-xs text-muted-foreground">
+              <app-coin-text [text]="t('createQuestion.extrasMissing', { count: extrasMissing() })" />
+            </p>
+          } @else if (flashMissing() > 0) {
+            <p class="text-center text-xs text-muted-foreground">
+              <app-coin-text [text]="t('flash.missing', { count: flashMissing() })" />
+            </p>
+          }
+        }
       </div>
-    }
-  </div>
+    </div>
+  }
 </div>
+
+<!-- Flash question (rama 44, §17.11): pay to send it right now instead -->
+<ng-template #flashButton>
+  <button
+    type="button"
+    hlmBtn
+    variant="outline"
+    class="w-full gap-1.5 border-flash-border text-foreground transition-colors focus-visible:ring-2 focus-visible:ring-ring"
+    [class]="ownedFlashes() > 0 ? 'bg-flash/30 hover:bg-flash/40' : 'bg-flash/10 hover:bg-flash/20'"
+    [disabled]="submitting() || flashMissing() > 0"
+    (click)="askLaunchFlash(flashDlg)"
+  >
+    @if (submitting() && pendingAction() === 'flash') {
+      <hlm-spinner class="size-4" />
+    } @else {
+      <ng-icon hlm name="lucideZap" class="text-flash-foreground" />
+    }
+    @if (ownedFlashes() > 0 && addOnsPrice() === 0) {
+      {{ flashOnly() ? t('inventory.use', { count: ownedFlashes() }) : t('createQuestion.flashShort') }}
+    } @else {
+      <app-coin-text [text]="t(flashOnly() ? 'flash.sendNow' : 'createQuestion.flashPrice', { price: flashPrice() })" />
+    }
+  </button>
+</ng-template>
+
+<hlm-alert-dialog #flashDlg="hlmAlertDialog">
+  <ng-template hlmAlertDialogPortal>
+    <hlm-alert-dialog-content>
+      <hlm-alert-dialog-header>
+        <h3 hlmAlertDialogTitle>
+          <app-coin-text [text]="ownedFlashes() > 0 && addOnsPrice() === 0 ? t('flash.confirmTitleOwned') : t('flash.confirmTitle', { price: flashPrice() })" />
+        </h3>
+        <p hlmAlertDialogDescription>{{ t('flash.confirmText') }}</p>
+      </hlm-alert-dialog-header>
+      <ng-container [ngTemplateOutlet]="extrasList" [ngTemplateOutletContext]="{ flash: true }" />
+      @if (type() === QuestionType.Deathmatch && !(showSelectButton() || flashOnly())) {
+        <app-duel-notice [teams]="teams()" [members]="members()" />
+      }
+      <hlm-alert-dialog-footer>
+        <button hlmAlertDialogCancel>{{ t('common.cancel') }}</button>
+        <button hlmAlertDialogAction (click)="flashDlg.close(); launchFlash()">
+          <app-glyph name="flash" size="xs" untinted />
+          {{ t('flash.confirm') }}
+        </button>
+      </hlm-alert-dialog-footer>
+    </hlm-alert-dialog-content>
+  </ng-template>
+</hlm-alert-dialog>
+
+<!-- Paying for the extras of a daily or pool question: the only place the refund is told -->
+<hlm-alert-dialog #payDlg="hlmAlertDialog">
+  <ng-template hlmAlertDialogPortal>
+    <hlm-alert-dialog-content>
+      <hlm-alert-dialog-header>
+        <h3 hlmAlertDialogTitle>
+          <app-coin-text [text]="t('createQuestion.payTitle', { price: addOnsPrice() })" />
+        </h3>
+        <p hlmAlertDialogDescription>{{ t('createQuestion.payText') }}</p>
+      </hlm-alert-dialog-header>
+      <ng-container [ngTemplateOutlet]="extrasList" [ngTemplateOutletContext]="{ flash: false }" />
+      <hlm-alert-dialog-footer>
+        <button hlmAlertDialogCancel>{{ t('common.cancel') }}</button>
+        <button hlmAlertDialogAction (click)="payDlg.close(); runPending()">{{ t('createQuestion.pay') }}</button>
+      </hlm-alert-dialog-footer>
+    </hlm-alert-dialog-content>
+  </ng-template>
+</hlm-alert-dialog>
+
+<ng-template #extrasList let-flash="flash">
+  @if (anonymousAuthor() || anonymousVotes() || capsuleOpensOn()) {
+    <ul class="flex flex-col gap-1.5 text-sm text-foreground">
+      @if (anonymousAuthor()) {
+        <li class="flex items-center gap-2">
+          <app-glyph name="anonymous" size="xs" />
+          {{ t('flash.confirmAnonymousAuthor') }}
+        </li>
+      }
+      @if (anonymousVotes()) {
+        <li class="flex items-center gap-2">
+          <app-glyph name="secretVotes" size="xs" />
+          {{ t('flash.confirmAnonymousVotes') }}
+        </li>
+      }
+      @if (capsuleOpensOn()) {
+        <li class="flex items-center gap-2">
+          <app-glyph name="capsule" size="xs" />
+          {{ flash ? t('flash.confirmCapsule', { date: capsuleOpeningLabel() }) : t('createQuestion.confirmCapsule', { count: capsuleDays() ?? 0 }) }}
+        </li>
+      }
+    </ul>
+  }
+</ng-template>

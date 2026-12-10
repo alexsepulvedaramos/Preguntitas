@@ -26,6 +26,11 @@ public class CreateQuestionDtoValidator : AbstractValidator<CreateQuestionDto>
                 "Only Superlative, Secret Pairing and Deathmatch questions can forbid self-votes."
             );
 
+        // Time capsule extra (§17.19): 1 day to a year after it comes out.
+        RuleFor(question => question.CapsuleDays)
+            .InclusiveBetween(1, 365)
+            .When(question => question.CapsuleDays.HasValue);
+
         RuleForEach(question => question.Options).SetValidator(new CreateOptionDtoValidator());
 
         RuleForEach(question => question.BlacklistedUserIds).GreaterThan(0);

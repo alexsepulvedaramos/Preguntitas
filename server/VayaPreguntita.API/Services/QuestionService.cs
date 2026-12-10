@@ -10,7 +10,8 @@ using VayaPreguntita.API.Localization;
 
 namespace VayaPreguntita.API.Services;
 
-public class QuestionsService(AppDbContext context, IMapper mapper, TimeProvider clock) : IQuestionsService
+public class QuestionsService(AppDbContext context, IMapper mapper, TimeProvider clock, ICoinService coinService)
+    : IQuestionsService
 {
     // §11 abuse-protection limits on the pool of unused (IsUsed == false) questions.
     private const int MaxUnusedQuestionsPerUserPerGroup = 20;
@@ -70,13 +71,19 @@ public class QuestionsService(AppDbContext context, IMapper mapper, TimeProvider
             return null;
 
         var result = await ResultsBuilder.BuildAsync(context, entry.Question, entry.Question.Votes, mapper);
+        QuestionExtras.Apply(result, entry, userId, DailyClock.UtcNow(clock));
 
         // The author shows only once the question has closed (a newer one activated): while
         // it's open, members are still guessing (§17.6).
         var isClosed = await context.DailyEntries.AnyAsync(d =>
             d.GroupId == groupId && d.ActivatedAt != null && d.Date > date
         );
-        if (isClosed && AuthorGuessRules.AuthorOf(entry.Question) is int authorId)
+        // An anonymous author (§17.19) is never named.
+        if (
+            isClosed
+            && !entry.Question.Metadata.AnonymousAuthor
+            && AuthorGuessRules.AuthorOf(entry.Question) is int authorId
+        )
             result.Author = await context
                 .Users.Where(u => u.Id == authorId)
                 .Select(u => new VoterDto
@@ -136,9 +143,13 @@ public class QuestionsService(AppDbContext context, IMapper mapper, TimeProvider
                 d.Question.TextTranslations,
                 d.Question.Type,
                 TotalVotes = d.Question.Votes.Select(v => v.UserId).Distinct().Count(),
-                AuthorUsername = d.Question.Source == QuestionSource.UserCreated && d.Question.Creator != null
+                AuthorUsername = d.Question.Source == QuestionSource.UserCreated
+                    && d.Question.Creator != null
+                    && !d.Question.Metadata.AnonymousAuthor
                     ? d.Question.Creator.Username
                     : null,
+                AnonymousAuthor = d.Question.Metadata.AnonymousAuthor,
+                d.ResultsHiddenUntil,
                 MyGuessCorrect = context
                     .AuthorGuesses.Where(g =>
                         g.DailyEntryId == d.Id && g.UserId == userId && g.GuessedUserId != null
@@ -162,6 +173,8 @@ public class QuestionsService(AppDbContext context, IMapper mapper, TimeProvider
                     TotalVotes = d.TotalVotes,
                     AuthorUsername = d.AuthorUsername,
                     MyGuessCorrect = d.MyGuessCorrect,
+                    AnonymousAuthor = d.AnonymousAuthor,
+                    CapsuleOpensAt = d.ResultsHiddenUntil,
                 }
             ))
             .ToList();
@@ -265,8 +278,18 @@ public class QuestionsService(AppDbContext context, IMapper mapper, TimeProvider
             question.Options = dto.Options.Select(o => new Option { Text = o.Text }).ToList();
         }
 
+        // Extras (§17.19) are paid now, by the author: check the whole bill first.
+        var bill = QuestionExtras.Bill(question.Metadata);
+        if (bill.Count > 0 && await coinService.GetBalanceAsync(creatorId) < bill.Sum(b => b.Price))
+            return (null, ServerText.NotEnoughCoins);
+
+        await using var transaction = await context.Database.BeginTransactionAsync();
         context.Questions.Add(question);
         await context.SaveChangesAsync();
+        foreach (var (reason, price) in bill)
+            if (!await coinService.SpendAsync(creatorId, reason, price, groupId, question.Id))
+                return (null, ServerText.NotEnoughCoins); // disposing rolls the question back
+        await transaction.CommitAsync();
 
         return (ToDto(question, creatorId), null);
     }
@@ -300,9 +323,33 @@ public class QuestionsService(AppDbContext context, IMapper mapper, TimeProvider
         if (question.CreatorId != userId && !isGroupAdmin)
             return "forbidden";
 
+        await using var transaction = await context.Database.BeginTransactionAsync();
         context.Questions.Remove(question);
         await context.SaveChangesAsync();
+        await RefundExtrasAsync(groupId, question.Id);
+        await transaction.CommitAsync();
 
         return null;
+    }
+
+    // Whoever paid a question's extras (§17.19) gets them back when it's deleted before it
+    // comes out: the sum of its charge rows, once (the refund row is keyed by the question).
+    private async Task RefundExtrasAsync(int groupId, int questionId)
+    {
+        var paid = await context
+            .CoinTransactions.Where(t =>
+                t.RefId == questionId && QuestionExtras.ChargeReasons.Contains(t.Reason)
+            )
+            .GroupBy(t => t.UserId)
+            .Select(g => new { UserId = g.Key, Amount = -g.Sum(t => t.Amount) })
+            .ToListAsync();
+        foreach (var payer in paid)
+            await coinService.GrantAsync(
+                payer.UserId,
+                CoinReason.QuestionExtrasRefund,
+                payer.Amount,
+                groupId,
+                questionId
+            );
     }
 }

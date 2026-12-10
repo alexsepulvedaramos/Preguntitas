@@ -43,6 +43,9 @@ public static class QuestionMetadataBuilder
         }
 
         metadata.NoSelfVote = dto.NoSelfVote && SupportsNoSelfVote(dto.Type);
+        metadata.AnonymousAuthor = dto.AnonymousAuthor;
+        metadata.AnonymousVotes = dto.AnonymousVotes;
+        metadata.CapsuleDays = dto.CapsuleDays;
 
         return metadata;
     }

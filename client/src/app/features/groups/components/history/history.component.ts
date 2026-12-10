@@ -65,6 +65,8 @@ export class HistoryComponent implements OnInit {
   public readonly numericGroupId = computed(() => Number(this.groupId()));
   // ?flash={id}: opened from the "time capsule opened" push (rama 50), straight on that flash.
   public readonly flash = input<string | undefined>();
+  // ?date=YYYY-MM-DD: opened from the "daily capsule opened" push (§17.19), on that day.
+  public readonly date = input<string | undefined>();
 
   // History list state
   public readonly entries = signal<HistoryEntry[]>([]);
@@ -131,6 +133,11 @@ export class HistoryComponent implements OnInit {
   // The flash named in ?flash= is opened; if it's older than the first page, its row is
   // added on top so the detail panel has somewhere to render.
   private openLinkedFlash() {
+    const date = this.date();
+    if (date && /^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      this.openDate(date);
+      return;
+    }
     const flashId = Number(this.flash());
     if (!flashId) return;
     const loaded = this.entries().find((e) => e.flashId === flashId);
@@ -226,8 +233,10 @@ export class HistoryComponent implements OnInit {
     this.resetLateVote();
 
     const d = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 12);
-    const dateStr = d.toISOString().slice(0, 10);
+    this.openDate(d.toISOString().slice(0, 10));
+  }
 
+  private openDate(dateStr: string) {
     const loaded = this.entries().find(e => e.date === dateStr && e.flashId == null);
     if (loaded) {
       this.selectEntry(loaded);
@@ -249,6 +258,7 @@ export class HistoryComponent implements OnInit {
           totalVotes: result.totalVotes,
           authorUsername: result.author?.username ?? null,
           myGuessCorrect: null, // the detail doesn't carry your guess; the list row does
+          capsuleOpensAt: result.capsuleOpensAt ?? null,
         };
         this.selectedEntry.set(synthetic);
         this.entries.update(prev => {

@@ -139,6 +139,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         // ==========================================
         modelBuilder.Entity<DailyEntry>().HasIndex(d => new { d.GroupId, d.Date }).IsUnique();
 
+        // The minute tick looks for daily time capsules due to open (§17.19).
+        modelBuilder
+            .Entity<DailyEntry>()
+            .HasIndex(d => d.ResultsHiddenUntil)
+            .HasFilter("\"ResultsHiddenUntil\" IS NOT NULL AND \"CapsuleOpenedAt\" IS NULL");
+
         modelBuilder
             .Entity<DailyEntry>()
             .HasOne(d => d.Group)

@@ -78,6 +78,7 @@ public class DailyCycleRunner(
         {
             entry.ActivatedAt = nowUtc;
             entry.Question.DateActivated = nowUtc;
+            QuestionExtras.OnActivated(entry, nowUtc);
             logger.LogInformation(
                 "Activada pregunta {QuestionId} para grupo {GroupId}",
                 entry.QuestionId,
@@ -145,9 +146,38 @@ public class DailyCycleRunner(
 
         // ── TIME CAPSULES (rama 50): push the ones whose results just opened ──
         await flashService.OpenDueCapsulesAsync();
+        await OpenDueDailyCapsulesAsync(nowUtc);
 
         // ── SEASONAL FRAMES (rama 57): the "in the shop" push, once, at 16:00 ────
         await seasonalAnnouncementService.AnnounceDueAsync();
+    }
+
+    // Daily time capsules (§17.19): every one whose day has come gets its push, once.
+    private async Task OpenDueDailyCapsulesAsync(DateTime nowUtc)
+    {
+        var due = await context
+            .DailyEntries.Include(d => d.Group)
+            .Include(d => d.Question)
+            .Where(d =>
+                d.ResultsHiddenUntil != null && d.CapsuleOpenedAt == null && d.ResultsHiddenUntil <= nowUtc
+            )
+            .OrderBy(d => d.ResultsHiddenUntil)
+            .Take(50)
+            .ToListAsync();
+        if (due.Count == 0)
+            return;
+
+        foreach (var entry in due)
+            entry.CapsuleOpenedAt = nowUtc;
+        await context.SaveChangesAsync();
+
+        foreach (var entry in due)
+            _ = notificationService.SendDailyCapsuleOpenedAsync(
+                entry.GroupId,
+                entry.Group.Name,
+                entry.Date,
+                entry.Question.Text
+            );
     }
 
     // A 1-vs-1 Deathmatch the selector actively chose is a duel (§17.15 item 6); a pure

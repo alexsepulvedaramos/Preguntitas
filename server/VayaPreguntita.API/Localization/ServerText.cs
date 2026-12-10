@@ -548,6 +548,11 @@ public static class ServerText
             $"Someone asked on {date}: {text}",
             $"Jemand fragte am {date}: {text}");
 
+        public static string DailyCapsuleOpenedBody(string lang, string date, string text) => Pick(lang,
+            $"La pregunta del {date}: {text}",
+            $"The question of {date}: {text}",
+            $"Die Frage vom {date}: {text}");
+
         // Toque / nudge (rama 43, §17.10), with the sender's optional message.
         public static string ReactionTitle(string lang, string emoji, string groupName) => Pick(lang,
             $"{emoji} {groupName}",

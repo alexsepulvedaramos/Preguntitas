@@ -103,6 +103,8 @@ public class FlashService(
             DateActivated = nowUtc,
             Metadata = QuestionMetadataBuilder.Build(dto),
         };
+        // A flash's extras are the query's options, paid and stored on the FlashEntry.
+        QuestionExtras.Clear(question.Metadata);
         if (dto.Type == QuestionType.CustomPoll && dto.Options.Count > 0)
             question.Options = dto.Options.Select(o => new Option { Text = o.Text }).ToList();
 

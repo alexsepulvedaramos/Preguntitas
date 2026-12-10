@@ -1,4 +1,5 @@
 import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmFieldImports } from '@spartan-ng/helm/field';
@@ -28,14 +29,13 @@ import { I18nService } from '../../../../core/i18n/i18n.service';
 import { TranslationKey } from '../../../../core/i18n/translation.types';
 import { apiErrorMessage } from '../../../../shared/utils/api-error';
 
-import { SuperlativeCreateComponent } from '../superlative-create/superlative-create.component';
 import { DeathmatchCreateComponent } from '../deathmatch-create/deathmatch-create.component';
 import { ScaleCreateComponent } from '../scale-create/scale-create.component';
 import { CustomPollCreateComponent } from '../custom-poll-create/custom-poll-create.component';
 import { DuelNoticeComponent } from '../duel-notice/duel-notice.component';
-import { FlashOptionsComponent } from '../flash-options/flash-options.component';
-import { FoldSectionComponent } from '../fold-section/fold-section.component';
-import { NoSelfVoteSwitchComponent } from '../no-self-vote-switch/no-self-vote-switch.component';
+import { QuestionExtrasComponent, daysFromToday } from '../question-extras/question-extras.component';
+import { SettingSwitchComponent } from '../setting-switch/setting-switch.component';
+import { UserNameComponent } from '../../../../shared/components/user-name/user-name.component';
 import { GlyphComponent } from '../../../../shared/components/glyph/glyph.component';
 import { CoinTextComponent } from '../../../../shared/components/coin/coin-text.component';
 import { CoinBadgeComponent } from '../../../../shared/components/coin/coin-badge.component';
@@ -53,11 +53,11 @@ const TEXT_PLACEHOLDERS: Record<QuestionType, TranslationKey> = {
 const TEXT_MIN_LENGTH = 3;
 const TEXT_MAX_LENGTH = 200;
 
-// Per-type question creation form (rama 8, spec §13 row 8). Owns the text + type fields
-// and hosts the per-type sub-form for the structured metadata (§5). Offers three submit
-// paths: select it for tomorrow (daily/select), just save it to the pool (POST
-// /questions), or pay to launch it right now as a flash question (rama 44, POST flash) —
-// mirrors how app-vote owns its single API call.
+// Question creation form (rama 8; two steps since 1.36.0). Step 1 is the question: its type,
+// its text and what the type needs (options, teams, who is rated). Step 2 is how it plays and
+// how it goes out: the type's settings, the extras (§17.19) and the actions — choose it for
+// tomorrow (daily/select), save it to the pool (POST /questions) or pay to launch it right now
+// as a flash (rama 44). Extras on a daily/pool question are paid when it's created.
 // The types whose answers are people, so voting for yourself is possible (§4.6).
 const NO_SELF_VOTE_TYPES: QuestionType[] = [
   QuestionType.Superlative,
@@ -65,9 +65,12 @@ const NO_SELF_VOTE_TYPES: QuestionType[] = [
   QuestionType.Deathmatch,
 ];
 
+type PayAction = 'select' | 'save' | 'flash';
+
 @Component({
   selector: 'app-create-question',
   imports: [
+    NgTemplateOutlet,
     CoinTextComponent,
     CoinBadgeComponent,
     GlyphComponent,
@@ -77,14 +80,13 @@ const NO_SELF_VOTE_TYPES: QuestionType[] = [
     HlmSpinnerImports,
     HlmAlertDialogImports,
     NgIcon,
-    SuperlativeCreateComponent,
     DeathmatchCreateComponent,
     ScaleCreateComponent,
     CustomPollCreateComponent,
     DuelNoticeComponent,
-    FlashOptionsComponent,
-    FoldSectionComponent,
-    NoSelfVoteSwitchComponent,
+    QuestionExtrasComponent,
+    SettingSwitchComponent,
+    UserNameComponent,
   ],
   providers: [provideIcons({ lucideZap })],
   templateUrl: './create-question.component.html',
@@ -120,36 +122,30 @@ export class CreateQuestionComponent {
   public readonly savedToPool = output<void>();
   public readonly flashLaunched = output<LaunchFlashResponse>();
 
-  // Flash extras (rama 50), offered in the flash-only form: combinable, always paid in coins.
+  // ── Steps ──
+  protected readonly step = signal<1 | 2>(1);
+  private readonly movedBack = signal(false);
+  protected readonly stepAnimation = computed(() =>
+    this.movedBack() ? 'motion-safe:animate-step-back' : this.step() === 2 ? 'motion-safe:animate-step-next' : '',
+  );
+
+  // ── Extras (§17.19): combinable, paid in coins; on a flash as on any other question ──
   protected readonly anonymousAuthor = signal(false);
   protected readonly anonymousVotes = signal(false);
   protected readonly capsuleOpensOn = signal<string | null>(null);
-  protected readonly addOnsPrice = computed(
-    () =>
-      (this.anonymousAuthor() ? FLASH_ANONYMOUS_AUTHOR_PRICE : 0) +
-      (this.anonymousVotes() ? FLASH_ANONYMOUS_VOTES_PRICE : 0) +
-      (this.capsuleOpensOn() ? FLASH_CAPSULE_PRICE : 0),
-  );
-
-  // "Más opciones" (rama 50): only the types with secondary settings get the fold, and its
-  // summary says which are on.
-  protected readonly hasMoreOptions = computed(
-    () => this.supportsNoSelfVote() || this.type() === QuestionType.CustomPoll,
-  );
-  protected readonly moreOptionsSummary = computed(() => {
-    const on: string[] = [];
-    if (this.supportsNoSelfVote() && this.noSelfVote()) on.push(this.t('createQuestion.noSelfVoteShort'));
-    if (this.type() === QuestionType.Superlative) {
-      if (this.allowNobody()) on.push(this.t('createQuestion.allowNobodyShort'));
-      if (this.blacklistedUserIds().length)
-        on.push(this.t('createQuestion.excludedCount', { count: this.blacklistedUserIds().length }));
-    } else if (this.type() === QuestionType.CustomPoll) {
-      if (this.minSelections() !== 1 || this.maxSelections() !== 1)
-        on.push(this.t('createQuestion.selectionsShort', { min: this.minSelections(), max: this.maxSelections() }));
-      if (this.allowOther()) on.push(this.t('createQuestion.allowOtherShort'));
-    }
-    return on.join(', ');
+  protected readonly capsuleDays = computed(() => {
+    const value = this.capsuleOpensOn();
+    return value ? daysFromToday(value) : null;
   });
+  protected readonly addOnsPrice = computed(() =>
+    this.overwriteQuestionId()
+      ? 0
+      : (this.anonymousAuthor() ? FLASH_ANONYMOUS_AUTHOR_PRICE : 0) +
+        (this.anonymousVotes() ? FLASH_ANONYMOUS_VOTES_PRICE : 0) +
+        (this.capsuleOpensOn() ? FLASH_CAPSULE_PRICE : 0),
+  );
+  private readonly balance = computed(() => this.authService.currentUser()?.coins ?? 0);
+  protected readonly extrasMissing = computed(() => Math.max(0, this.addOnsPrice() - this.balance()));
   protected readonly capsuleOpeningLabel = computed(() => {
     const value = this.capsuleOpensOn();
     if (!value) return '';
@@ -157,23 +153,19 @@ export class CreateQuestionComponent {
     return this.i18n.formatDate(new Date(y, m - 1, d, 12), { day: 'numeric', month: 'long', year: 'numeric' });
   });
 
-  // "Enviar ahora" (§17.11): disabled, saying how much is missing, when you can't afford it.
   // Flash questions bought ahead in the shop (rama 45) launch without charging the base price;
-  // the add-ons are paid on top either way.
+  // the extras are paid on top either way.
   protected readonly ownedFlashes = computed(
     () => (this.authService.currentUser()?.inventory ?? EMPTY_INVENTORY).flashQuestion,
   );
   protected readonly flashPrice = computed(
     () => (this.ownedFlashes() > 0 ? 0 : FLASH_QUESTION_PRICE) + this.addOnsPrice(),
   );
-  protected readonly flashMissing = computed(() =>
-    Math.max(0, this.flashPrice() - (this.authService.currentUser()?.coins ?? 0)),
-  );
+  protected readonly flashMissing = computed(() => Math.max(0, this.flashPrice() - this.balance()));
 
   protected readonly QuestionType = QuestionType;
   protected readonly QUESTION_TYPE_LABELS = QUESTION_TYPE_LABELS;
   protected readonly QUESTION_TYPE_GLYPH = QUESTION_TYPE_GLYPH;
-  protected readonly QUESTION_TYPE_DESCRIPTIONS = QUESTION_TYPE_DESCRIPTIONS;
   // Superlativo first — it's the default, and the most intuitive type to start with.
   protected readonly types = [
     QuestionType.Superlative,
@@ -191,6 +183,7 @@ export class CreateQuestionComponent {
   // Per-type state, shared via two-way bindings with the per-type sub-forms
   protected readonly allowNobody = signal(false);
   protected readonly blacklistedUserIds = signal<number[]>([]);
+  protected readonly showExclude = signal(false);
   protected readonly teams = signal<number[][]>([[], []]);
   protected readonly targetUserId = signal<number | null>(null);
   protected readonly options = signal<string[]>(['', '']);
@@ -200,9 +193,21 @@ export class CreateQuestionComponent {
   // "Nadie puede votarse a sí mismo" (§4.6) — kept across type changes, sent only where it applies
   protected readonly noSelfVote = signal(false);
   protected readonly supportsNoSelfVote = computed(() => NO_SELF_VOTE_TYPES.includes(this.type()));
+  // Scale and Open Text have no settings: step 2 shows only the extras and the actions.
+  protected readonly hasSettings = computed(
+    () => this.supportsNoSelfVote() || this.type() === QuestionType.CustomPoll,
+  );
+  protected readonly multipleAnswers = computed(() => this.maxSelections() > 1);
+
+  // Who can be left out of a Superlative: everyone but you (§9).
+  protected readonly excludable = computed(() => {
+    const me = Number(this.authService.currentUser()?.id);
+    return this.members().filter((m) => m.id !== me);
+  });
 
   protected readonly typeTouched = signal(false);
   protected readonly submitting = signal(false);
+  protected readonly pendingAction = signal<PayAction | null>(null);
   protected readonly error = signal<string | null>(null);
 
   constructor() {
@@ -216,7 +221,15 @@ export class CreateQuestionComponent {
           this.options.set(v.options.map((o) => o.text));
           if (v.minSelections != null) this.minSelections.set(v.minSelections);
           if (v.maxSelections != null) this.maxSelections.set(v.maxSelections);
+          this.allowOther.set(v.allowOther);
         }
+      },
+      { allowSignalWrites: true },
+    );
+    // Turning «Dejar fuera a alguien» off forgets who was left out.
+    effect(
+      () => {
+        if (!this.showExclude()) this.blacklistedUserIds.set([]);
       },
       { allowSignalWrites: true },
     );
@@ -230,48 +243,41 @@ export class CreateQuestionComponent {
     return length >= TEXT_MIN_LENGTH && length <= TEXT_MAX_LENGTH;
   });
 
-  protected readonly typeValid = computed(() => {
+  private readonly filledOptions = computed(() => this.options().filter((o) => o.trim().length > 0));
+
+  // What step 1 asks for: the teams, or every poll option filled (at least 2).
+  private readonly stepOneTypeError = computed((): TranslationKey | null => {
     switch (this.type()) {
       case QuestionType.Deathmatch:
-        return (
-          this.teams().length >= 2 &&
+        return this.teams().length >= 2 &&
           this.teams().length <= 4 &&
           this.teams().every((team) => team.length >= 1 && team.length <= 4)
-        );
-      case QuestionType.CustomPoll: {
-        const filled = this.options().filter((o) => o.trim().length > 0);
-        return (
-          filled.length === this.options().length &&
-          filled.length >= 2 &&
-          this.minSelections() >= 1 &&
-          this.minSelections() <= this.maxSelections() &&
-          this.maxSelections() <= filled.length
-        );
-      }
-      default:
-        return true;
-    }
-  });
-
-  protected readonly isValid = computed(() => this.textValid() && this.typeValid());
-
-  protected readonly typeError = computed((): TranslationKey | null => {
-    if (!this.typeTouched() || this.typeValid()) return null;
-    switch (this.type()) {
-      case QuestionType.Deathmatch:
-        return 'createQuestion.teamsEmpty';
-      case QuestionType.CustomPoll: {
-        const filled = this.options().filter((o) => o.trim().length > 0);
-        if (filled.length < this.options().length) return 'createQuestion.fillOptions';
-        if (filled.length < 2) return 'createQuestion.minOptions';
-        if (this.minSelections() > this.maxSelections()) return 'createQuestion.minOverMax';
-        if (this.maxSelections() > filled.length) return 'createQuestion.maxOverOptions';
-        return 'createQuestion.checkPoll';
-      }
+          ? null
+          : 'createQuestion.teamsEmpty';
+      case QuestionType.CustomPoll:
+        if (this.filledOptions().length < this.options().length) return 'createQuestion.fillOptions';
+        if (this.filledOptions().length < 2) return 'createQuestion.minOptions';
+        return null;
       default:
         return null;
     }
   });
+
+  // Step 2: the poll's answer limits.
+  private readonly limitsError = computed((): TranslationKey | null => {
+    if (this.type() !== QuestionType.CustomPoll) return null;
+    if (this.minSelections() < 1 || this.minSelections() > this.maxSelections()) return 'createQuestion.minOverMax';
+    if (this.maxSelections() > this.filledOptions().length) return 'createQuestion.maxOverOptions';
+    return null;
+  });
+
+  protected readonly stepOneError = computed((): TranslationKey | null =>
+    !this.textValid() ? 'createQuestion.writeToContinue' : this.stepOneTypeError(),
+  );
+  protected readonly isValid = computed(() => !this.stepOneError() && !this.limitsError());
+  protected readonly typeError = computed((): TranslationKey | null =>
+    this.typeTouched() ? (this.stepOneTypeError() ?? this.limitsError()) : null,
+  );
 
   onTypeChange(value: QuestionType) {
     this.type.set(value);
@@ -281,8 +287,47 @@ export class CreateQuestionComponent {
     this.text.set(value);
   }
 
+  next() {
+    this.textTouched.set(true);
+    this.typeTouched.set(true);
+    if (this.stepOneError()) return;
+    this.movedBack.set(false);
+    this.step.set(2);
+  }
+
+  back() {
+    this.movedBack.set(true);
+    this.step.set(1);
+  }
+
+  // «Varias respuestas»: on lets everyone tick every option; off goes back to one answer.
+  setMultipleAnswers(on: boolean) {
+    this.minSelections.set(1);
+    this.maxSelections.set(on ? Math.max(2, this.filledOptions().length) : 1);
+  }
+
+  toggleExcluded(id: number) {
+    const current = this.blacklistedUserIds();
+    this.blacklistedUserIds.set(current.includes(id) ? current.filter((x) => x !== id) : [...current, id]);
+  }
+
+  // «Elegir para mañana» / «Guardar»: with extras, ask before paying for them.
+  askPay(action: 'select' | 'save', dialog: HlmAlertDialog) {
+    this.typeTouched.set(true);
+    if (!this.isValid()) return;
+    this.pendingAction.set(action);
+    if (this.addOnsPrice() > 0) dialog.open();
+    else this.runPending();
+  }
+
+  runPending() {
+    if (this.pendingAction() === 'select') this.selectForTomorrow();
+    else if (this.pendingAction() === 'save') this.saveToPool();
+  }
+
   selectForTomorrow() {
     const overwriteId = this.overwriteQuestionId();
+    this.pendingAction.set('select');
     this.submit((dto) =>
       this.dailyService
         .select(this.groupId(), {
@@ -290,61 +335,72 @@ export class CreateQuestionComponent {
           overwriteQuestionId: overwriteId,
         })
         .subscribe({
-        next: (res) => {
-          this.submitting.set(false);
-          this.selected.emit(res);
-        },
-        error: (err) => this.handleError(err),
-      })
+          next: (res) => {
+            this.paidExtras();
+            this.selected.emit(res);
+          },
+          error: (err) => this.handleError(err),
+        }),
     );
   }
 
   saveToPool() {
+    this.pendingAction.set('save');
     this.submit((dto) =>
       this.questionsService.create(this.groupId(), dto).subscribe({
         next: () => {
-          this.submitting.set(false);
+          this.paidExtras();
           this.savedToPool.emit();
         },
         error: (err) => this.handleError(err),
-      })
+      }),
     );
   }
 
   // The form is checked before asking: the confirmation only shows for a valid question.
   askLaunchFlash(dialog: HlmAlertDialog) {
-    this.textTouched.set(true);
     this.typeTouched.set(true);
     if (this.isValid()) dialog.open();
   }
 
   launchFlash() {
-    this.submit((dto) =>
-      this.dailyService
-        .launchFlash(this.groupId(), dto, this.ownedFlashes() > 0, {
-          anonymousAuthor: this.anonymousAuthor(),
-          anonymousVotes: this.anonymousVotes(),
-          capsuleOpensOn: this.capsuleOpensOn(),
-        })
-        .subscribe({
-        next: (res) => {
-          this.submitting.set(false);
-          this.authService.patchCurrentUser({ coins: res.balance, inventory: res.inventory });
-          this.flashLaunched.emit(res);
-        },
-        error: (err) => this.handleError(err),
-      })
+    this.pendingAction.set('flash');
+    // A flash carries its extras as options, not on the question (§17.19).
+    this.submit(
+      (dto) =>
+        this.dailyService
+          .launchFlash(this.groupId(), dto, this.ownedFlashes() > 0, {
+            anonymousAuthor: this.anonymousAuthor(),
+            anonymousVotes: this.anonymousVotes(),
+            capsuleOpensOn: this.capsuleOpensOn(),
+          })
+          .subscribe({
+            next: (res) => {
+              this.submitting.set(false);
+              this.authService.patchCurrentUser({ coins: res.balance, inventory: res.inventory });
+              this.flashLaunched.emit(res);
+            },
+            error: (err) => this.handleError(err),
+          }),
+      false,
     );
   }
 
-  private submit(run: (dto: CreateQuestion) => void) {
+  // The extras were charged by the server: the balance in the header follows.
+  private paidExtras() {
+    this.submitting.set(false);
+    const paid = this.addOnsPrice();
+    if (paid > 0) this.authService.patchCurrentUser({ coins: Math.max(0, this.balance() - paid) });
+  }
+
+  private submit(run: (dto: CreateQuestion) => void, withExtras = true) {
     this.textTouched.set(true);
     this.typeTouched.set(true);
     if (!this.isValid()) return;
 
     this.error.set(null);
     this.submitting.set(true);
-    run(this.buildDto());
+    run(this.buildDto(withExtras));
   }
 
   private handleError(err: unknown) {
@@ -352,8 +408,9 @@ export class CreateQuestionComponent {
     this.error.set(apiErrorMessage(err, this.t('createQuestion.failed')));
   }
 
-  private buildDto(): CreateQuestion {
+  private buildDto(withExtras: boolean): CreateQuestion {
     const type = this.type();
+    const extras = withExtras && !this.overwriteQuestionId();
 
     return {
       text: this.text().trim(),
@@ -376,11 +433,13 @@ export class CreateQuestionComponent {
       allowOther: type === QuestionType.CustomPoll ? this.allowOther() : false,
       teams: type === QuestionType.Deathmatch ? this.teams() : [],
       noSelfVote: this.supportsNoSelfVote() && this.noSelfVote(),
+      anonymousAuthor: extras && this.anonymousAuthor(),
+      anonymousVotes: extras && this.anonymousVotes(),
+      capsuleDays: extras ? this.capsuleDays() : null,
       options:
         type === QuestionType.CustomPoll
-          ? this.options()
+          ? this.filledOptions()
               .map((text) => text.trim())
-              .filter((text) => text.length > 0)
               .map((text) => ({ text }))
           : [],
     };

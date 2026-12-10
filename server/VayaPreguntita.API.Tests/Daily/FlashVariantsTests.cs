@@ -96,7 +96,7 @@ public class FlashVariantsTests(DatabaseFixture fixture) : DomainTestBase(fixtur
 
         Clock.SetLocal(Today.AddDays(1), Morning.AddMinutes(1));
         await using var db = NewContext();
-        var history = await new QuestionsService(db, TestMapper.Instance, Clock).GetHistoryAsync(group.Id, group["bea"], null);
+        var history = await new QuestionsService(db, TestMapper.Instance, Clock, NewCoinService(db)).GetHistoryAsync(group.Id, group["bea"], null);
         var item = history.Items.Single(i => i.FlashId == flashId);
         item.AuthorUsername.Should().BeNull();
         item.AnonymousAuthor.Should().BeTrue();
@@ -143,7 +143,7 @@ public class FlashVariantsTests(DatabaseFixture fixture) : DomainTestBase(fixtur
         Clock.SetLocal(Today.AddDays(1), Morning.AddMinutes(1));
         await using (var db = NewContext())
         {
-            var history = await new QuestionsService(db, TestMapper.Instance, Clock).GetHistoryAsync(group.Id, group["bea"], null);
+            var history = await new QuestionsService(db, TestMapper.Instance, Clock, NewCoinService(db)).GetHistoryAsync(group.Id, group["bea"], null);
             var item = history.Items.Single(i => i.FlashId == flashId);
             item.AuthorUsername.Should().Be("ana");
             item.AnonymousAuthor.Should().BeFalse();

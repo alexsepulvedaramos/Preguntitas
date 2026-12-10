@@ -52,4 +52,12 @@ public enum CoinReason
     // Guess the flash launcher (rama 58); RefId = the flash
     FlashGuessCorrect = 23,
     FlashHint = 24,
+
+    // Extras on a daily/pool question (§17.19), paid when creating it; RefId = the question
+    QuestionAnonymousAuthor = 25,
+    QuestionAnonymousVotes = 26,
+    QuestionCapsule = 27,
+
+    // The extras given back when the question is deleted before it comes out; RefId = the question
+    QuestionExtrasRefund = 28,
 }
