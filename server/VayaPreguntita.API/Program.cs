@@ -165,6 +165,19 @@ using (var scope = app.Services.CreateScope())
         logger.LogWarning(ex, "Pack seeding skipped (is the migration applied?).");
     }
 
+    // One-off data fix (developer, 2026-12-10): see OneOffFixes. Remove once it has run.
+    try
+    {
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
+        await OneOffFixes.ForbidSelfVotesOnTurkishGirlQuestionAsync(db, DateTime.UtcNow, logger);
+    }
+    catch (Exception ex)
+    {
+        var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
+        logger.LogWarning(ex, "Self-vote fix skipped.");
+    }
+
     // Streak backfill from vote history (rama 19) — only touches never-computed members.
     try
     {

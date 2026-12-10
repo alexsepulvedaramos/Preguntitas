@@ -613,10 +613,13 @@ public class DailyService(
         StreakUpdateDto streak
     )
     {
-        var grants = new List<CoinGrant>
-        {
-            await coinService.GrantAsync(userId, CoinReason.Vote, CoinRewards.Vote, groupId, entry.Id),
-        };
+        // Once per question: a vote reset by an admin fix and cast again isn't paid twice.
+        var alreadyPaid = await context.CoinTransactions.AnyAsync(t =>
+            t.UserId == userId && t.Reason == CoinReason.Vote && t.RefId == entry.Id
+        );
+        var grants = new List<CoinGrant>();
+        if (!alreadyPaid)
+            grants.Add(await coinService.GrantAsync(userId, CoinReason.Vote, CoinRewards.Vote, groupId, entry.Id));
 
         // Conditional write: only the vote that claims the empty slot gets the bonus.
         var isFirstVoter =
