@@ -19,6 +19,13 @@ public class DailyEntry
     // conditional update so two simultaneous votes can't both win it.
     public int? FirstVoterUserId { get; set; }
 
+    // Time capsule extra (§17.19): set at activation to ActivatedAt + the question's
+    // CapsuleDays; the results stay sealed until then. CapsuleOpenedAt marks the push as sent.
+    public DateTime? ResultsHiddenUntil { get; set; }
+    public DateTime? CapsuleOpenedAt { get; set; }
+
+    public bool IsSealed(DateTime nowUtc) => ResultsHiddenUntil is DateTime until && until > nowUtc;
+
     // ==========================================
     // FOREIGN KEYS & NAVIGATION PROPERTIES
     // ==========================================

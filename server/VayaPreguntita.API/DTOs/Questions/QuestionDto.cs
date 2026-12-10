@@ -17,4 +17,9 @@ public class QuestionDto
 
     // Only populated for Deathmatch questions so the picker can pre-fill team assignment.
     public List<List<int>> Teams { get; set; } = [];
+
+    // Its paid extras (§17.19), shown as glyphs in the picker.
+    public bool AnonymousAuthor { get; set; }
+    public bool AnonymousVotes { get; set; }
+    public int? CapsuleDays { get; set; }
 }

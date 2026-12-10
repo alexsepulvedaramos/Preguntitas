@@ -1,4 +1,4 @@
-import { Component, inject, input, output, signal } from '@angular/core';
+import { Component, computed, inject, input, output, signal } from '@angular/core';
 
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmIconImports } from '@spartan-ng/helm/icon';
@@ -8,6 +8,7 @@ import { lucideCheck } from '@ng-icons/lucide';
 import { QuestionToVote } from '../../../../core/models/question.model';
 import { CreateVote } from '../../../../core/models/vote.model';
 import { GroupMember } from '../../models/group.models';
+import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nService } from '../../../../core/i18n/i18n.service';
 import { voteOptionClass } from '../vote/vote-option.util';
 import { UserAvatarComponent } from '../../../../shared/components/user-avatar/user-avatar.component';
@@ -29,6 +30,15 @@ export class SecretPairingVoteComponent {
   protected readonly t = inject(I18nService).t;
 
   protected readonly selected = signal<number[]>([]);
+
+  private readonly auth = inject(AuthService);
+  // With "nadie puede votarse a sí mismo" (§4.6) you aren't among the options — unless the group
+  // has only two members, where the pair would always include you (the server skips it too).
+  protected readonly hideMe = computed(() => !!this.question().noSelfVote && this.members().length >= 3);
+  protected readonly candidates = computed(() => {
+    const myId = Number(this.auth.currentUser()?.id);
+    return this.hideMe() ? this.members().filter((m) => m.id !== myId) : this.members();
+  });
 
   protected optionClass(id: number): string {
     return voteOptionClass(this.selected().includes(id));

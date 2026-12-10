@@ -18,6 +18,7 @@ export interface TodayState {
     results: QuestionResult | null; // present when userHasVoted
     closesAt: string | null; // next T, ISO UTC; null when no_question
     voterIds: number[]; // members who have voted (never their answers)
+    voteCount: number; // how many have voted — voterIds is empty with anonymous votes (§17.19)
     memberCount: number;
     guess: AuthorGuess | null; // once you have voted, when the question is guessable (§17.6, §17.17)
     decidedByChance: boolean; // an automatic pick nobody chose: «Hoy decidió el azar» (§17.17)

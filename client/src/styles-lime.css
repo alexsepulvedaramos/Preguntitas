@@ -352,6 +352,23 @@
     }
   }
 
+  /* Create-question steps (1.36.0): the next step slides in from the right, going back from the left. */
+  --animate-step-next: step-next 0.22s ease-out both;
+  --animate-step-back: step-back 0.22s ease-out both;
+
+  @keyframes step-next {
+    from {
+      transform: translateX(24px);
+      opacity: 0;
+    }
+  }
+  @keyframes step-back {
+    from {
+      transform: translateX(-24px);
+      opacity: 0;
+    }
+  }
+
   /* Result row entrance — alternating rows slide in from their own side (rama 7 polish).
      Used only on results screens (not while voting). */
   --animate-result-enter-left: result-enter-left 0.5s

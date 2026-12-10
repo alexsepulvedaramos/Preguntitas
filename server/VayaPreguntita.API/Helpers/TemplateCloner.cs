@@ -28,6 +28,7 @@ public static class TemplateCloner
             MaxSelections = template.Metadata.MaxSelections,
             AllowOther = template.Metadata.AllowOther,
             Teams = template.Metadata.Teams.Select(t => t.ToList()).ToList(),
+            NoSelfVote = template.Metadata.NoSelfVote,
         };
 
         // Auto-resolution (§6.3) — resolved at instantiation time.

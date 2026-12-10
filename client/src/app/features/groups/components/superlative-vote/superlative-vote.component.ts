@@ -8,6 +8,7 @@ import { lucideCheck } from '@ng-icons/lucide';
 import { QuestionToVote } from '../../../../core/models/question.model';
 import { CreateVote } from '../../../../core/models/vote.model';
 import { GroupMember } from '../../models/group.models';
+import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nService } from '../../../../core/i18n/i18n.service';
 import { voteOptionClass } from '../vote/vote-option.util';
 import { UserAvatarComponent } from '../../../../shared/components/user-avatar/user-avatar.component';
@@ -32,8 +33,15 @@ export class SuperlativeVoteComponent {
   protected readonly NOBODY_ID = NOBODY_ID;
   protected readonly selected = signal<number | null>(null);
 
+  private readonly auth = inject(AuthService);
+  private readonly myId = computed(() => Number(this.auth.currentUser()?.id));
+  // With "nadie puede votarse a sí mismo" (§4.6) you aren't among the options.
   protected readonly candidates = computed(() =>
-    this.members().filter((m) => !this.question().blacklistedUserIds.includes(m.id))
+    this.members().filter(
+      (m) =>
+        !this.question().blacklistedUserIds.includes(m.id) &&
+        !(this.question().noSelfVote && m.id === this.myId()),
+    )
   );
 
   protected optionClass(id: number): string {

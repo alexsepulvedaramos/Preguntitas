@@ -24,6 +24,14 @@ public class CreateQuestionDto
     // Deathmatch
     public List<List<int>> Teams { get; set; } = [];
 
+    // Superlative, SecretPairing, Deathmatch — nobody may vote for themselves (§4.6)
+    public bool NoSelfVote { get; set; }
+
+    // Extras (§17.19), any type; ignored on a flash (its extras travel as query parameters)
+    public bool AnonymousAuthor { get; set; }
+    public bool AnonymousVotes { get; set; }
+    public int? CapsuleDays { get; set; }
+
     // CustomPoll
     public List<CreateOptionDto> Options { get; set; } = [];
 }

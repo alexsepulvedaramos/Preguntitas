@@ -362,7 +362,9 @@ export class GroupDetailComponent implements OnInit {
         results,
         guess: guess ?? null,
         canChangeVote: true,
-        voterIds: voterIds.includes(me) ? voterIds : [...voterIds, me],
+        // Anonymous votes (§17.19) list nobody, only the count
+        voterIds: daily.today.question?.anonymousVotes || voterIds.includes(me) ? voterIds : [...voterIds, me],
+        voteCount: daily.today.userHasVoted ? daily.today.voteCount : daily.today.voteCount + 1,
       },
       myStreak: { ...daily.myStreak, current: streak.current, best: streak.best, lostStreak: null },
     });

@@ -181,7 +181,7 @@ public class FlashQuestionTests(DatabaseFixture fixture) : DomainTestBase(fixtur
         // While open it isn't in the history yet, and its detail can't be voted from there.
         await using (var db = NewContext())
         {
-            var history = await new QuestionsService(db, TestMapper.Instance, Clock).GetHistoryAsync(group.Id, group["carlos"], null);
+            var history = await new QuestionsService(db, TestMapper.Instance, Clock, NewCoinService(db)).GetHistoryAsync(group.Id, group["carlos"], null);
             history.Items.Should().NotContain(i => i.FlashId != null);
             var open = await NewFlashService(db).GetDetailAsync(group.Id, group["carlos"], flashId);
             open!.Locked.Should().BeTrue();
@@ -192,7 +192,7 @@ public class FlashQuestionTests(DatabaseFixture fixture) : DomainTestBase(fixtur
 
         await using (var db = NewContext())
         {
-            var history = await new QuestionsService(db, TestMapper.Instance, Clock).GetHistoryAsync(group.Id, group["carlos"], null);
+            var history = await new QuestionsService(db, TestMapper.Instance, Clock, NewCoinService(db)).GetHistoryAsync(group.Id, group["carlos"], null);
             var item = history.Items.Single(i => i.FlashId == flashId);
             item.Date.Should().Be(Today);
             item.AuthorUsername.Should().Be("ana");
@@ -238,7 +238,7 @@ public class FlashQuestionTests(DatabaseFixture fixture) : DomainTestBase(fixtur
         Clock.SetLocal(days[^1], DailyTime.AddHours(1));
 
         await using var read = NewContext();
-        var service = new QuestionsService(read, TestMapper.Instance, Clock);
+        var service = new QuestionsService(read, TestMapper.Instance, Clock, NewCoinService(read));
         var first = await service.GetHistoryAsync(group.Id, group["ana"], null, pageSize: 2);
         var second = await service.GetHistoryAsync(group.Id, group["ana"], first.Items[^1].Date, pageSize: 2);
 

@@ -50,7 +50,11 @@ public class VoteChangeService(
             result,
             new ChangeVoteResponseDto
             {
-                Results = await ResultsBuilder.BuildAsync(context, openEntry.Question, votes, mapper),
+                Results = WithExtras(
+                    await ResultsBuilder.BuildAsync(context, openEntry.Question, votes, mapper),
+                    openEntry,
+                    userId
+                ),
                 Balance = await coinService.GetBalanceAsync(userId),
                 Inventory = await inventoryService.GetAsync(userId),
             }
@@ -110,7 +114,7 @@ public class VoteChangeService(
             .GroupMembers.Where(m => m.GroupId == groupId)
             .Select(m => m.UserId)
             .ToHashSetAsync();
-        if (VotePayload.Validate(dto, question, memberIds) != null)
+        if (VotePayload.Validate(dto, question, memberIds, userId) != null)
             return VoteChangeResult.InvalidVote;
 
         try
@@ -159,5 +163,11 @@ public class VoteChangeService(
         {
             return VoteChangeResult.AlreadyChanged;
         }
+    }
+
+    private QuestionResultDto WithExtras(QuestionResultDto result, DailyEntry entry, int userId)
+    {
+        QuestionExtras.Apply(result, entry, userId, DailyClock.UtcNow(clock));
+        return result;
     }
 }

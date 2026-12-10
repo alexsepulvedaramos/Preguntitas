@@ -150,6 +150,9 @@ namespace VayaPreguntita.API.Migrations
                     b.Property<DateTime?>("ActivatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateTime?>("CapsuleOpenedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<DateOnly>("Date")
                         .HasColumnType("date");
 
@@ -168,6 +171,9 @@ namespace VayaPreguntita.API.Migrations
                     b.Property<DateTime?>("RaceOpenedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateTime?>("ResultsHiddenUntil")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<int>("SelectionKind")
                         .HasColumnType("integer");
 
@@ -180,6 +186,9 @@ namespace VayaPreguntita.API.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("QuestionId");
+
+                    b.HasIndex("ResultsHiddenUntil")
+                        .HasFilter("\"ResultsHiddenUntil\" IS NOT NULL AND \"CapsuleOpenedAt\" IS NULL");
 
                     b.HasIndex("SelectorUserId");
 
@@ -1321,12 +1330,20 @@ namespace VayaPreguntita.API.Migrations
 
                             b1.Property<bool>("AllowOther");
 
+                            b1.Property<bool>("AnonymousAuthor");
+
+                            b1.Property<bool>("AnonymousVotes");
+
                             b1.PrimitiveCollection<string>("BlacklistedUserIds")
                                 .IsRequired();
+
+                            b1.Property<int?>("CapsuleDays");
 
                             b1.Property<int>("MaxSelections");
 
                             b1.Property<int>("MinSelections");
+
+                            b1.Property<bool>("NoSelfVote");
 
                             b1.Property<int?>("RangeMax");
 
@@ -1375,12 +1392,20 @@ namespace VayaPreguntita.API.Migrations
 
                             b1.Property<bool>("AllowOther");
 
+                            b1.Property<bool>("AnonymousAuthor");
+
+                            b1.Property<bool>("AnonymousVotes");
+
                             b1.PrimitiveCollection<string>("BlacklistedUserIds")
                                 .IsRequired();
+
+                            b1.Property<int?>("CapsuleDays");
 
                             b1.Property<int>("MaxSelections");
 
                             b1.Property<int>("MinSelections");
+
+                            b1.Property<bool>("NoSelfVote");
 
                             b1.Property<int?>("RangeMax");
 

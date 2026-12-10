@@ -448,13 +448,24 @@
 
     @if (dailyFramed()) {
       <section class="flex flex-col gap-4 animate-in fade-in slide-in-from-left-4 duration-300">
+        <!-- Anonymous votes (§17.19): said before you vote, as on a flash -->
+        @if (daily()!.today.question!.anonymousVotes) {
+          <span class="inline-flex items-center gap-1 text-xs text-muted-foreground">
+            <app-glyph name="secretVotes" size="xs" bare />
+            {{ daily()!.today.userHasVoted ? t('flash.anonymousVotesLabel') : t('flash.anonymousVoteNote') }}
+          </span>
+        }
         <app-countdown [target]="daily()?.today?.closesAt ?? null" [line]="true" (reachedZero)="refresh()">
-          <app-today-voters
-            [groupId]="numericGroupId()"
-            [members]="members()"
-            [voterIds]="daily()?.today?.voterIds ?? []"
-            [memberCount]="daily()?.today?.memberCount ?? 0"
-          />
+          @if (daily()!.today.question!.anonymousVotes) {
+            <span class="text-xs text-muted-foreground">{{ t('flash.voteCount', { count: daily()!.today.voteCount }) }}</span>
+          } @else {
+            <app-today-voters
+              [groupId]="numericGroupId()"
+              [members]="members()"
+              [voterIds]="daily()?.today?.voterIds ?? []"
+              [memberCount]="daily()?.today?.memberCount ?? 0"
+            />
+          }
         </app-countdown>
 
         <p class="vp-question-text text-foreground" [innerHTML]="daily()!.today.question!.text | wordStagger"></p>
@@ -489,7 +500,18 @@
             (voted)="onVoted($event)"
           />
         } @else {
-          <app-results [question]="daily()!.today.question!" [result]="daily()!.today.results!" />
+          @if (daily()!.today.results?.sealed) {
+            <!-- A time capsule (§17.19): nobody sees the results until it opens -->
+            <div class="vp-glyph--frost flex items-start gap-3 rounded-default border border-(--vp-glyph-fg)/30 bg-(--vp-glyph-bg) p-3">
+              <app-glyph name="capsule" size="sm" />
+              <p class="text-sm text-foreground text-balance">
+                <span class="font-semibold">{{ t('flash.sealedTitle') }}</span>
+                {{ t('flash.sealedText', { count: daily()!.today.voteCount, date: formatCapsuleDate(daily()!.today.results!.capsuleOpensAt!) }) }}
+              </p>
+            </div>
+          } @else {
+            <app-results [question]="daily()!.today.question!" [result]="daily()!.today.results!" />
+          }
           <app-change-vote
             [groupId]="numericGroupId()"
             [question]="daily()!.today.question!"

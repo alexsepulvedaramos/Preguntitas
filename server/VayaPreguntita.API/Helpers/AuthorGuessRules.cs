@@ -22,7 +22,10 @@ public static class AuthorGuessRules
     public static GuessTarget? TargetOf(DailyEntry entry)
     {
         if (entry.Question.Source == QuestionSource.UserCreated)
-            return entry.Question.CreatorId is int author ? new GuessTarget(GuessKind.Author, author) : null;
+            // An anonymous author (§17.19) is never guessed nor revealed.
+            return entry.Question.CreatorId is int author && !entry.Question.Metadata.AnonymousAuthor
+                ? new GuessTarget(GuessKind.Author, author)
+                : null;
         return entry.SelectionKind is SelectionKind.Picked or SelectionKind.Confirmed
             ? new GuessTarget(GuessKind.Chooser, entry.SelectorUserId)
             : null;

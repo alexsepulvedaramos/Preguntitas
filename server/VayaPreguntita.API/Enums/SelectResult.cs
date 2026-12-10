@@ -14,4 +14,7 @@ public enum SelectResult
 
     // Someone else won the race to select first (§17.5).
     RaceLost,
+
+    // The extras of an inline-created question cost more than the selector has (§17.19).
+    NotEnoughCoins,
 }

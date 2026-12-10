@@ -44,6 +44,9 @@ public class TodayStateDto
     public List<int> VoterIds { get; set; } = [];
     public int MemberCount { get; set; }
 
+    // How many have voted: VoterIds is empty with anonymous votes (§17.19), the count isn't.
+    public int VoteCount { get; set; }
+
     // The guess (§17.6, §17.17), once you have voted; null when the question isn't guessable.
     public AuthorGuessDto? Guess { get; set; }
 

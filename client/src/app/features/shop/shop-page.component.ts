@@ -80,6 +80,10 @@ const REASON_LABELS: Record<CoinReason, TranslationKey> = {
   [CoinReason.QuestionPlayed]: 'coins.reasons.questionPlayed',
   [CoinReason.FlashGuessCorrect]: 'coins.reasons.flashGuessCorrect',
   [CoinReason.FlashHint]: 'coins.reasons.authorHint',
+  [CoinReason.QuestionAnonymousAuthor]: 'coins.reasons.questionAnonymousAuthor',
+  [CoinReason.QuestionAnonymousVotes]: 'coins.reasons.questionAnonymousVotes',
+  [CoinReason.QuestionCapsule]: 'coins.reasons.questionCapsule',
+  [CoinReason.QuestionExtrasRefund]: 'coins.reasons.questionExtrasRefund',
 };
 
 const REASON_GLYPH: Record<CoinReason, GlyphName> = {
@@ -108,6 +112,10 @@ const REASON_GLYPH: Record<CoinReason, GlyphName> = {
   [CoinReason.QuestionPlayed]: 'write',
   [CoinReason.FlashGuessCorrect]: 'guess',
   [CoinReason.FlashHint]: 'hint',
+  [CoinReason.QuestionAnonymousAuthor]: 'anonymous',
+  [CoinReason.QuestionAnonymousVotes]: 'secretVotes',
+  [CoinReason.QuestionCapsule]: 'capsule',
+  [CoinReason.QuestionExtrasRefund]: 'wallet',
 };
 
 const RARITY_KEYS: Record<CosmeticRarity, TranslationKey> = {

@@ -103,6 +103,7 @@ public class MonthlySummaryService(
                 d.Question.Text,
                 d.Question.Source,
                 d.Question.CreatorId,
+                d.Question.Metadata.AnonymousAuthor,
                 d.SelectorUserId,
                 d.SelectionKind,
             })
@@ -110,7 +111,8 @@ public class MonthlySummaryService(
             .Select(d => new MonthlySummaryBuilder.EntryData(
                 d.Id, d.Date, d.ActivatedAt, d.QuestionId, d.Type, d.Text,
                 // Member-written only (§17.6): pack clones have no author.
-                d.Source == QuestionSource.UserCreated ? d.CreatorId : null,
+                // An anonymous author (§17.19) isn't credited either.
+                d.Source == QuestionSource.UserCreated && !d.AnonymousAuthor ? d.CreatorId : null,
                 d.SelectorUserId, d.SelectionKind))
             .ToList();
 

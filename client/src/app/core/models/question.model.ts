@@ -19,6 +19,11 @@ export interface QuestionToVote {
     targetUserId?: number | null;
     allowOther: boolean;
     teams: number[][];
+    noSelfVote?: boolean; // Superlative, Secret Pairing, Deathmatch: nobody votes for themselves (§4.6)
+    // Paid extras (§17.19)
+    anonymousAuthor?: boolean;
+    anonymousVotes?: boolean;
+    capsuleDays?: number | null;
     options: Option[];
 }
 
@@ -34,6 +39,11 @@ export interface CreateQuestion {
     maxSelections?: number | null;
     allowOther: boolean;
     teams: number[][];
+    noSelfVote: boolean;
+    // Extras (§17.19), paid when it's created; always off on a flash (its extras are options)
+    anonymousAuthor: boolean;
+    anonymousVotes: boolean;
+    capsuleDays: number | null; // the results open this many days after it comes out
     options: { text: string }[];
 }
 

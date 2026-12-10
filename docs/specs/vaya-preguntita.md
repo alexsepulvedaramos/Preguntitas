@@ -193,7 +193,7 @@ Once a group has ≥ 2 members, **every day has a question** — the base pack (
 - After a member votes, they see the **live aggregate** (kept fresh by visibility-aware polling every 30 s plus the refresh button, §10). Results of a still-open question are visible to members who have already voted.
 - **Result visibility model:** on the *live* day you must vote to see results (drives participation). The **history archive is open** in the MVP — any member sees any past day's results, voted or not. *(Rama 39, §17.7: history gated behind participation; a **late vote** unlocks it and counts in the tally, but not for streak, coins or monthly awards. **Done in rama 39** — the archive is no longer open.)*
 - The selector/creator votes too, as a normal member.
-- Self-votes are allowed unless the creator blacklisted the user (Superlative).
+- Self-votes are allowed unless the creator blacklisted the user (Superlative) **or turned on «Nadie puede votarse a sí mismo»** (`QuestionMetadata.NoSelfVote`, release 1.35.0, developer 2026-12-10). The switch is **per question**, set by its creator under «Ajustes» (step 2 of the create form, §17.19), **off by default**, and exists only where the answers are people: **Superlative** (you can't pick yourself — you aren't listed), **Secret Pairing** (no pair that includes you — you aren't listed; skipped in a 2-member group, where the pair always includes you) and **Deathmatch** (you can't vote your own team — it shows disabled with «En esta no puedes votar a tu equipo»). Pack questions and those created before keep allowing it. The server rejects such a vote (`VotePayload.Validate` gets the voter) on the daily vote, the late vote, the vote change and the flash vote.
 
 ### 4.7 `daily/current` response shape (redesigned)
 
@@ -256,6 +256,7 @@ All six types are **in MVP scope** (UI + backend). Metadata is stored in the `Qu
 |---|---|---|
 | `AllowNobody` | `bool` | If `true`, inject a "Nadie" option (sentinel id `0`) |
 | `BlacklistedUserIds` | `List<int>` | Users excluded from being picked |
+| `NoSelfVote` | `bool` | Nobody may pick themselves (§4.6) |
 
 - **Vote:** `{ "SelectedTargetUserId": 42 }` · `0` = "Nadie" (only when `AllowNobody`).
 - **Validation:** reject if the target is blacklisted. Members are resolved dynamically — never store names at creation.
@@ -267,6 +268,7 @@ All six types are **in MVP scope** (UI + backend). Metadata is stored in the `Qu
 | Metadata | Type | Description |
 |---|---|---|
 | `Teams` | `List<List<int>>` | One inner list of user IDs per team (stored via `HasConversion` ↔ JSONB) |
+| `NoSelfVote` | `bool` | Nobody may vote their own team (§4.6) |
 
 - **Vote:** `{ "SelectedTargetUserIds": [1, 2] }` — must match exactly one configured team.
 - **Validation:** a user cannot appear in more than one team; ≥ 2 teams of ≥ 1 member.
@@ -296,6 +298,7 @@ All six types are **in MVP scope** (UI + backend). Metadata is stored in the `Qu
 |---|---|---|
 | `MinSelections` | `int` | 2 |
 | `MaxSelections` | `int` | 2 |
+| `NoSelfVote` | `bool` | No pair may include the voter, from 3 members (§4.6) |
 
 - **Vote:** `{ "SelectedTargetUserIds": [12, 37] }` — exactly 2 distinct active members.
 
@@ -437,6 +440,13 @@ public class QuestionMetadata
     public int MaxSelections { get; set; } = 1;
     // Deathmatch (HasConversion ↔ JSONB)
     public List<List<int>> Teams { get; set; } = [];
+    // Superlative, Secret Pairing, Deathmatch — §4.6 (release 1.35.0)
+    public bool NoSelfVote { get; set; }
+    // The flash extras on a daily (pool) question, paid when it's written — §17.19 (release 1.35.0).
+    // A flash keeps its extras on FlashEntry, so these stay off on a flash's question.
+    public bool AnonymousAuthor { get; set; }
+    public bool AnonymousVotes { get; set; }
+    public int? CapsuleDays { get; set; } // 1–365: results sealed this many days after it comes out
 }
 ```
 
@@ -581,9 +591,9 @@ Legend: ✅ done · 🔧 needs change · 🆕 to build · 🅿️ Phase 2
 
 | Method | Endpoint | Status | Notes |
 |---|---|---|---|
-| `POST` | `/api/groups/{groupId}/questions` | ✅ | add to pool |
+| `POST` | `/api/groups/{groupId}/questions` | ✅ | add to pool. With extras (§17.19: `anonymousAuthor`, `anonymousVotes`, `capsuleDays`) the author pays 50 🪙 each in the same transaction; 409 «not enough coins» before anything is saved. The inline create of `daily/select` charges the same way |
 | `GET` | `/api/groups/{groupId}/questions/pool` | ✅ | unused user questions |
-| `DELETE` | `/api/groups/{groupId}/questions/{id}` | 🆕 | creator/admin: remove from pool |
+| `DELETE` | `/api/groups/{groupId}/questions/{id}` | 🆕 | creator/admin: remove from pool; paid extras go back to whoever paid them (`CoinReason.QuestionExtrasRefund`, §17.19) |
 | `GET` | `/api/groups/{groupId}/questions?date=YYYY-MM-DD` | ✅ | history detail for one **activated** date (a preselected future one is 404). Gated (rama 39, §17.7): until you vote it, `locked: true` with empty `results`/`freeTextResponses` (text, `totalVotes` and author stay), plus `lateVoteQuestion` (a `QuestionToVoteDto`) once it has closed |
 | `POST` | `/api/groups/{groupId}/history/{date}/vote` | ✅ | rama 39 — late vote on a closed question (`CreateVoteDto`, same §9 validation; targets must be current members). Stored with `Vote.IsLate`; no streak, coins or push. Returns the unlocked detail. 404 no activated entry · 400 still open / already voted / invalid |
 | `GET` | `/api/groups/{groupId}/history` | 🆕 | paginated list of past entries `{ date, questionText, type, totalVotes }`. Rama 44: closed flash questions are merged in by launch date with `flashId` (open them with `GET flash/{flashId}`) |
@@ -610,7 +620,7 @@ Validators live in `Validators/` (FluentValidation). Vote-payload validation is 
 | Secret Pairing | `MinSelections == MaxSelections == 2` |
 | Custom Poll | `2 ≤ Options ≤ 8`; `1 ≤ MinSelections ≤ MaxSelections ≤ Options.Count`; `AllowOther` is a bool flag |
 | Open Text | text only (3–200 chars); no structured metadata |
-| (all) | `AllowOther` may only be `true` for Custom Poll; question text 3–200 chars |
+| (all) | `AllowOther` may only be `true` for Custom Poll; `NoSelfVote` only for Superlative, Secret Pairing and Deathmatch; question text 3–200 chars |
 
 > The inline-create path of `daily/select` (`NewQuestion`) runs the same FluentValidation as `POST /questions` (chained via `SelectQuestionDtoValidator`).
 
@@ -618,10 +628,10 @@ Validators live in `Validators/` (FluentValidation). Vote-payload validation is 
 
 | Type | Rule |
 |---|---|
-| Superlative | required; not blacklisted; `0` only when `AllowNobody` |
-| Deathmatch | must match exactly one configured team |
+| Superlative | required; not blacklisted; `0` only when `AllowNobody`; not the voter when `NoSelfVote` |
+| Deathmatch | must match exactly one configured team; not the voter's team when `NoSelfVote` |
 | Scale | required; integer in `[RangeMin, RangeMax]` |
-| Secret Pairing | exactly 2 distinct ids; both active members |
+| Secret Pairing | exactly 2 distinct ids; both active members; not the voter when `NoSelfVote` and the group has ≥ 3 members |
 | Custom Poll | total picks (options + optional `FreeText` when `AllowOther`) in `[MinSelections, MaxSelections]`; all ids valid; `FreeText` rejected unless `AllowOther` |
 | Open Text | `FreeText` required, non-empty, ≤ 280 chars |
 
@@ -792,6 +802,8 @@ Start a disposable Postgres (`docker run -p 55432:5432 postgres:15-alpine`), run
 | Guess the chooser (rama 58, release 1.33.0, §17.17): migration `GuessTheChooser` (`AuthorGuess.GuessedCreatorId` → `GuessedUserId`, `FlashEntry.GuessLauncher`, new `FlashGuess` table keyed `(FlashEntryId, UserId)`); `AuthorGuessRules.TargetOf` picks the one guess per question (author when member-written, chooser for `Picked`/`Confirmed`, launcher for a flash with `GuessLauncher`); `AuthorGuessService` runs the same game on either table; `POST flash/{id}/guess` and `/guess/hint`; `CoinReason.FlashGuessCorrect` (23) and `FlashHint` (24); `GuessCorrect` leaves the daily cap; `RaceWon` 10 → 5; `today.decidedByChance`; `FlashStateDto.LauncherHidden` + `Guess`; flash and duel pushes without the launcher's name; `MemberStatsDto.TimesSelector` removed; member card and «Mejor detective» count every kind of guess. Client: `app-author-guess` by kind (and `flashId`), «¿Quién la lanzó?» on the flash card and tab, «Hoy decidió el azar», `app-coin-badge` «+N 🪙» on voting (`app-vote` `reward`, with the streak bonus), choosing (+5), «Me vale esta» (+5) and writing it as selector (+10), hint renamed «Pista». | ✅ — rama 58 |
 | Vote reminder (rama 61, release 1.34.0, §17.18): migration `AddVoteReminder` (`NotificationPreferences.VoteReminder`, `GroupMember.VoteReminderEntryId`); `StreakService.SendPreCloseRemindersAsync` (was `SendDangerRemindersAsync`) sends either the streak-danger push or the new `vote_reminder` push; profile switch «Recordatorio para votar»; `sw.js` merges and expires it | ✅ |
 | Polish pass (rama 56, release 1.34.1, §16): migration `AddUserSeenMarks` (`UserSeenMarks` table) + `SeenMarksService` / `GET`·`PUT users/me/seen` — release notes, one-off hints and the monthly-summary card are "seen" per account (`SeenService` on the client, with a local copy and a one-time hand-over of the old per-device keys); toasts restyled as a card with a glyph tile (§14); press-and-hold to react to a written answer (`LongPressDirective`, `app-reactions trigger="hold"`); the full streak frame at every avatar size (`effects` input removed); a toast after suggesting a question and when creating a group or copying fails; `GroupRouteReuseStrategy` rebuilds the group screens when the `groupId` changes (a push of another group); `sw.js` no longer re-alerts when a vote joins the merged notification | ✅ |
+| No self-votes (release 1.35.0, ahead of rama 68, §4.6): migration `AddNoSelfVote` (model snapshot only — `QuestionMetadata.NoSelfVote` lives in the JSONB metadata, absent = off); `CreateQuestionDto`/`QuestionToVoteDto.NoSelfVote`, validator (only Superlative, Secret Pairing, Deathmatch), `VotePayload.Validate` takes the voter. Client: a switch row under «Ajustes» (step 2 of the create form, next row) for those three types; the vote screens hide you (Superlative, Secret Pairing) or disable your team (Deathmatch) with a one-line note | ✅ |
+| Create-question redesign + extras on daily questions (release 1.35.0, §17.19): migration `AddQuestionExtras` (`DailyEntry.ResultsHiddenUntil`, `CapsuleOpenedAt`, filtered index on unopened capsules; `QuestionMetadata.AnonymousAuthor/AnonymousVotes/CapsuleDays` in the JSONB). Server: `QuestionExtras` helper (bill, refund, seal, anonymize); `QuestionsService` charges on create and refunds on delete (`CoinReason.QuestionAnonymousAuthor = 25`, `QuestionAnonymousVotes = 26`, `QuestionCapsule = 27`, `QuestionExtrasRefund = 28`); `SelectResult.NotEnoughCoins` → 409 on the inline create; `TodayStateDto.VoteCount`; no voter list, «ha votado» push or nudges with anonymous votes; sealed results on the card, the history and the vote change; no author guess, history name or monthly-summary credit with an anonymous author; `DailyCycleRunner.OpenDueDailyCapsulesAsync` pushes `daily_capsule_opened` (→ `/groups/{id}/history?date=`). Client: the create form in two steps (`app-setting-switch`, `app-question-extras`; `app-fold-section`, `app-flash-options`, `app-no-self-vote-switch`, `superlative-create` removed), a pay confirmation, the daily card's sealed notice and vote count, `?date=` in the history, ledger labels | ✅ |
 
 ### Pending (MVP)
 
@@ -886,7 +898,7 @@ Developer decisions (2026-10-12): the invitation QR was built **in parallel with
 | 65 | `feat/share-results` | Share a result and the monthly summary as an image (Web Share); the summary gains "duelist of the month". **Added 2026-11-15; look shown as a prototype first (§14).** |
 | 66 | `feat/group-time-zone` | Per-group IANA time zone logic on the existing `Group.TimeZoneId` (§4.1). **Added 2026-11-15.** |
 | 67 | `feat/ranking-question` | New question type: order a closed list (written by the author, or the group's members) by dragging; results by average position. **Added 2026-11-15; rules and look settled at branch time.** |
-| 68 | `feat/duel-rework` | Duels shown as face-vs-face, "Duelo" as its own entry in the type picker (still a 1-vs-1 Deathmatch underneath), late votes out of the duel result, and the "you can't vote for yourself" option. **Added 2026-11-15; open points in §16.** |
+| 68 | `feat/duel-rework` | Duels shown as face-vs-face, "Duelo" as its own entry in the type picker (still a 1-vs-1 Deathmatch underneath), late votes out of the duel result ~~and the "you can't vote for yourself" option~~ (shipped early in 1.35.0). **Added 2026-11-15; open points in §16.** |
 | 69 | `feat/group-memory-questions` | Questions made from the group's own history: «Un año después» (an old question played again, results compared) and «¿Quién lo dijo?» (from past written answers). **Added 2026-11-15; rules settled at branch time.** |
 | 70 | `feat/weekly-recap` | A light weekly recap next to the monthly summary. **Added 2026-11-15.** |
 | 71 | `feat/achievements` | Trophies that pile up on the profile (§16 "Achievements"). **Added 2026-11-15; the list and the rules need the developer's OK first.** |
@@ -1166,7 +1178,8 @@ From the sweep (2026-11-15), left as they are: the initial bundle is at ~775 kB 
 - ⚪ **Photo / multimedia questions** — rama 74.
 - ⚪ **More weight for the duel** — rama 68. Open: whether team Deathmatch wins count in the record, and whether a question can say if winning it is good or bad.
 - ⚪ **Ranking question type** — rama 67.
-- ⚪ **"You can't vote for yourself"** — rama 68. Open: per question, per group, or both.
+- ✅ **"You can't vote for yourself"** — done ahead of rama 68 (release 1.35.0, developer 2026-12-10): per question, the creator's switch, off by default (§4.6).
+- ✅ **Create-question redesign + the flash extras on every question** (developer, 2026-12-10, urgent) — done in release 1.35.0, see §17.19.
 - ⚪ **Delete my account and my data** — rama 62.
 - ⚪ **Loading times** — rama 31.
 - ⚪ **Bet on the result («porra»)** and **group packs** — ramas 72 and 73; both need a design the developer approves.
@@ -1492,11 +1505,11 @@ Decided after one week of real data (ledger 2026-10-12 → 2026-10-20, 20 users 
    - **Extension** (~30 🪙): +24 h on an open flash. **Available on every flash and every duel.** *Settled in rama 50, below.*
    - **Time capsule** (~150 🪙): a flash question whose results stay hidden until a date the buyer picks (1 month, 6 months, 1 year); everyone gets a push when it opens. *Settled in rama 50, below.*
    - **Flash variants — confirmed (developer, 2026-10-21, rama 50):**
-     - *Price model:* three **extras on a flash, combinable**: **anonymous author +50**, **anonymous votes +50**, **time capsule +50** on top of the flash's 100 🪙 (150 with one, 250 with all). Hiding the author never costs less than hiding the votes (developer, 2026-10-22: so trolling isn't the cheap option); equal prices were chosen to keep it simple. Extras are always paid in coins; a flash from the inventory covers only the base 100. The whole bill is checked before charging, and each extra is its own ledger row. They are offered only in the form opened from «⚡ Lanzar flash» (flash-only mode), folded under «Extras» (the folded row lists what's on); the launch button and its confirmation show the total and list the chosen extras. **Not** offered for the daily question («Sugerir pregunta», the selector): it's free and its turns are public (an anonymity group rule is in §16).
+     - *Price model:* three **extras on a flash, combinable**: **anonymous author +50**, **anonymous votes +50**, **time capsule +50** on top of the flash's 100 🪙 (150 with one, 250 with all). Hiding the author never costs less than hiding the votes (developer, 2026-10-22: so trolling isn't the cheap option); equal prices were chosen to keep it simple. Extras are always paid in coins; a flash from the inventory covers only the base 100. The whole bill is checked before charging, and each extra is its own ledger row. They are offered only in the form opened from «⚡ Lanzar flash» (flash-only mode), folded under «Extras» (the folded row lists what's on); the launch button and its confirmation show the total and list the chosen extras. ~~**Not** offered for the daily question~~ — since release 1.35.0 they are, paid when the question is written (§17.19).
      - *Anonymous author* (developer, 2026-10-22, split from a single "anonymous" extra in the first 1.30.0 build): nobody is told who launched it — not the admin, not the launcher's friends — enforced server-side: no `launchedBy`, no author in the history, «Creada por anónimo» on the card. Its push reads «Pregunta anónima: …», an anonymous flash duel's push «Alguien te ha metido en un duelo: …», the opened capsule's «Alguien preguntó…». Its votes stay public, as everywhere else. The 1-per-day limit still applies, server-side.
      - *Anonymous votes:* nobody is told who voted what, from **everyone**, enforced server-side: no per-option voters, no names on others' written answers (your own keeps your id, so only you know it's yours — the reactions rule of rama 48). **No list of who has or hasn't voted** either (developer): the card shows only the vote count, and nudges are off (they'd reveal who is missing). The tallies stay. The unvoted card says «Tu respuesta será anónima».
      - *Nobody has to answer a flash* (developer, 2026-10-22): a flash vote never counts for streaks or coins (§17.11), and the unvoted flash card says so — «No cuenta para tu racha: vota si quieres ver qué han votado los demás» — so a polemical anonymous flash forces no one; the only reason to vote is to see the results.
-     - *Create-form simplification (developer, 2026-10-22, every create form):* the essentials stay in view (type, text, poll options, teams, the Scale's target); secondary settings — «Nadie» and "exclude someone" (Superlative), min/max answers and «Otro» (Custom Poll) — fold under **«Más opciones»**, whose folded row lists what's on. Copy trimmed: the flash form says «Sale ya para todo el grupo. Dura 24 h.» and drops the repeated hint under its button; the Open Text note is one short line.
+     - *Create-form simplification (developer, 2026-10-22, every create form; replaced by the two-step form of §17.19 in 1.35.0):* the essentials stay in view (type, text, poll options, teams, the Scale's target); secondary settings — «Nadie» and "exclude someone" (Superlative), min/max answers and «Otro» (Custom Poll) — fold under **«Más opciones»**, whose folded row lists what's on. Copy trimmed: the flash form says «Sale ya para todo el grupo. Dura 24 h.» and drops the repeated hint under its button; the Open Text note is one short line.
      - *On an anonymous (author or votes) flash the extender isn't named* («Ampliada»): it might be the author.
      - *Extension:* **Changed (developer, 2026-10-22, release 1.31.0): only whoever launched the flash, and only in its last 6 h** (`FLASH_EXTEND_WINDOW_MS`; the server refuses anyone else); once extended, the card's countdown shows a clock-plus instead of any «Ampliada» line. *Originally:* **any member, once per flash** (48 h at most), on any open flash, flash duels included. **Daily duels can't be extended**: the daily question closes at the next T because the next one opens then (golden rule, §4.1). A small «+24 h · 30 🪙» button on the card's time line, with a confirmation; afterwards the line says «Ampliada por {nombre}» («Ampliada» on an anonymous flash). No push.
      - *Time capsule:* **The opening stays a special event (developer, 2026-10-22):** capsules will be rare, so the `flash_capsule_opened` push is the whole reveal for now — no extra reveal screen. The buyer picks **any day from tomorrow to one year ahead** (developer: "configurable a tu antojo"), with 1 month / 6 months / 1 year shortcuts and a date picker. It opens that day at the same time of day it was launched. Voting works as on any flash (24 h, extendable, change-vote, late votes from the history); **nobody sees the results until it opens** — not its voters, not the buyer — only the vote count. Reactions on its answers and its duel record wait until it opens. When it opens, every member gets a `flash_capsule_opened` push («⏳ Se ha abierto una cápsula del tiempo en {grupo}» / «{nombre} preguntó el {fecha}: …», «Alguien preguntó…» if anonymous), under the «Preguntas flash» preference and the group mute; it opens the history on that flash.
@@ -1609,3 +1622,17 @@ Until now the only push before a question closed was "streak in danger", for an 
 - **Cost (§11.1):** no new pass — it rides on the streak-danger pass of the tick, which now reads each due group's members once (≤ 30 rows). Flash questions get no reminder.
 - **Not built:** a "we miss you" push for members gone for more than a week.
 
+### 17.19 Two-step create form and extras on every question (release 1.35.0, developer 2026-12-10)
+
+Nobody found the special options folded under «Más opciones» and «Extras», and the flash extras were wanted on daily questions too. **As built:**
+
+- **Two steps** in every create form (suggest, the selector's inline create, the flash form):
+  1. **The question:** type tiles, a one-line description of the type, the text, and what the type can't do without (poll options, teams, the Scale's target). «Siguiente» checks it.
+  2. **Ajustes + Extras + send:** a summary of step 1 that goes back to edit it; «Ajustes» as switch rows for the type (Superlative: no self-votes, «Nadie», leave someone out; Secret Pairing: no self-votes; Deathmatch: «no puedes votar a tu equipo»; Custom Poll: several answers with min/max, «Otro»); «Extras» as three tiles with their price; then the buttons. Only the copy that's needed (no «funciona igual que en la flash»).
+- **The extras on a daily (pool) question:** anonymous author, anonymous votes and time capsule, 50 🪙 each, as on a flash (§17.15 item 6).
+  - **Paid by the author when the question is written** (saved to the pool or written by the selector for tomorrow), after a «¿Pagar N 🪙 por los extras?» confirmation; whoever picks it later pays nothing. The balance is checked first; question and charges commit in one transaction.
+  - **Deleted before it comes out → the coins go back** to whoever paid (one `QuestionExtrasRefund` row). Editing a pool question keeps the paid extras and can't add any (the Extras section is hidden).
+  - **Anonymous author:** no «¿Quién la escribió?», never shown in the history, no credit in the monthly summary.
+  - **Anonymous votes:** the card shows only how many have voted, no voter list, no «X ha votado» push, no nudges; results name nobody but you.
+  - **Time capsule:** the creator picks 1 month / 6 months / 1 year or a date; it's stored as days (`CapsuleDays`) and counted **from the day the question comes out** («Se abre N días después de salir»). Until then the results are sealed for everyone (card, history, vote change; no reactions); on opening, a `daily_capsule_opened` push to the group opens the history on that day.
+- **Flash:** its extras still live on `FlashEntry` and are paid at launch; the same step-2 tiles pick them.

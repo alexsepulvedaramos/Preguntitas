@@ -41,6 +41,59 @@ export interface Release {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.35.0',
+    date: '2026-12-10',
+    title: {
+      es: 'Crear preguntas, más fácil',
+      en: 'Creating questions, made easier',
+      de: 'Fragen erstellen, ganz einfach',
+    },
+    items: [
+      {
+        kind: 'game',
+        glyph: 'write',
+        title: {
+          es: 'Crear una pregunta, en dos pasos',
+          en: 'Write a question in two steps',
+          de: 'Eine Frage in zwei Schritten',
+        },
+        text: {
+          es: 'Primero eliges el tipo y escribes la pregunta. Después, en una sola pantalla, ves sus ajustes y los extras.',
+          en: 'First pick the type and write the question. Then you see its settings and the extras on one screen.',
+          de: 'Zuerst wählst du den Typ und schreibst die Frage. Danach siehst du ihre Einstellungen und die Extras auf einem Bildschirm.',
+        },
+      },
+      {
+        kind: 'game',
+        glyph: 'capsule',
+        title: {
+          es: 'Los extras de la flash, en todas las preguntas',
+          en: 'The flash extras on every question',
+          de: 'Die Blitz-Extras für jede Frage',
+        },
+        text: {
+          es: 'Autor anónimo, votos anónimos y cápsula del tiempo, también en las preguntas del día. Cuestan 50 🪙 cada uno y se pagan al crear la pregunta. Si la borras antes de que salga, te devolvemos las monedas.',
+          en: "Anonymous author, anonymous votes and time capsule, now on the daily questions too. Each costs 50 🪙, paid when you write the question. Delete it before it comes out and you get the coins back.",
+          de: 'Anonymer Autor, anonyme Stimmen und Zeitkapsel gibt es jetzt auch für die Tagesfragen. Jedes Extra kostet 50 🪙 und wird beim Erstellen bezahlt. Löschst du die Frage, bevor sie drankommt, bekommst du die Münzen zurück.',
+        },
+      },
+      {
+        kind: 'game',
+        glyph: 'lock',
+        title: {
+          es: 'Nadie puede votarse a sí mismo',
+          en: 'Nobody can vote for themselves',
+          de: 'Niemand darf für sich selbst stimmen',
+        },
+        text: {
+          es: 'En las preguntas sobre personas y en las de equipos, actívalo en los ajustes: cada uno tendrá que votar a otra persona, o a otro equipo si está en uno.',
+          en: 'On questions about people and team questions, turn it on in the settings: everyone has to vote for someone else, or for another team if they are in one.',
+          de: 'Bei Fragen über Personen und bei Teamfragen schaltest du es in den Einstellungen ein: Alle müssen für jemand anderen stimmen, oder für ein anderes Team, wenn sie in einem sind.',
+        },
+      },
+    ],
+  },
+  {
     version: '1.34.3',
     date: '2026-11-23',
     title: {

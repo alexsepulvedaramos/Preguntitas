@@ -23,4 +23,18 @@ public class QuestionMetadata
 
     // The Deathmatch
     public List<List<int>> Teams { get; set; } = [];
+
+    // Superlative, Secret Pairing, Deathmatch — the creator's "nobody votes for themselves"
+    // switch: a voter can't pick themselves, a pair that includes them, or their own team (§4.6).
+    public bool NoSelfVote { get; set; }
+
+    // Extras (any type, release 1.36.0): paid by the author when creating it, given back if it's
+    // deleted before it comes out (§17.19). A flash keeps its own on FlashEntry instead.
+    public bool AnonymousAuthor { get; set; }
+    public bool AnonymousVotes { get; set; }
+
+    // Time capsule: the results open this many days after the question comes out.
+    public int? CapsuleDays { get; set; }
+
+    public bool HasExtras => AnonymousAuthor || AnonymousVotes || CapsuleDays != null;
 }

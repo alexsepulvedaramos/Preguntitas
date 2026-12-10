@@ -56,7 +56,8 @@ public class ReactionService(
             && !await context.Votes.AnyAsync(v => v.QuestionId == vote.QuestionId && v.UserId == userId))
             return (ReactionResult.Locked, null);
         var now = DailyClock.UtcNow(clock);
-        if (await context.FlashEntries.AnyAsync(f => f.QuestionId == vote.QuestionId && f.ResultsHiddenUntil > now))
+        if (await context.FlashEntries.AnyAsync(f => f.QuestionId == vote.QuestionId && f.ResultsHiddenUntil > now)
+            || await context.DailyEntries.AnyAsync(d => d.QuestionId == vote.QuestionId && d.ResultsHiddenUntil > now))
             return (ReactionResult.Locked, null);
 
         var target = new Target(vote.UserId, vote.FreeText!, await AnswerUrlAsync(groupId, vote.QuestionId));

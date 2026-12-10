@@ -296,6 +296,10 @@ export class SelectQuestionDialogComponent {
               maxSelections: null,
               allowOther: false,
               teams: this.teamAssignmentTeams(),
+              noSelfVote: false,
+              anonymousAuthor: false,
+              anonymousVotes: false,
+              capsuleDays: null,
               options: [],
             },
           };
