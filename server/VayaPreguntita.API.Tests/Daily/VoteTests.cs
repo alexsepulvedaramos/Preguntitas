@@ -149,6 +149,25 @@ public class VoteTests(DatabaseFixture fixture) : DomainTestBase(fixture)
     }
 
     [Fact]
+    public async Task WithSelfVotesOff_OthersCanStillBeVoted()
+    {
+        var (group, _, _) = await OpenQuestionAsync(
+            QuestionType.Deathmatch,
+            (q, g) =>
+            {
+                q.Metadata.Teams = [[g["ana"], g["bea"]], [g["carlos"], g["dani"]]];
+                q.Metadata.NoSelfVote = true;
+            }
+        );
+
+        var (ana, _) = await VoteAsync(group.Id, group["ana"], new() { SelectedTargetUserIds = [group["carlos"], group["dani"]] });
+        var (bea, _) = await VoteAsync(group.Id, group["bea"], new() { SelectedTargetUserIds = [group["dani"], group["carlos"]] });
+
+        ana.Should().Be(VoteResult.Success);
+        bea.Should().Be(VoteResult.Success);
+    }
+
+    [Fact]
     public async Task CustomPoll_AnOtherAnswerCountsTowardsTheSelectionLimits()
     {
         var (group, _, optionIds) = await OpenQuestionAsync(
@@ -207,6 +226,11 @@ public class VoteTests(DatabaseFixture fixture) : DomainTestBase(fixture)
             (_, _) => new() { SelectedTargetUserId = 0 }
         ),
         ["superlative: no target"] = new(QuestionType.Superlative, null, (_, _) => new()),
+        ["superlative: yourself when self-votes are off"] = new(
+            QuestionType.Superlative,
+            (q, _) => q.Metadata.NoSelfVote = true,
+            (g, _) => new() { SelectedTargetUserId = g["ana"] }
+        ),
         ["scale: below 1"] = new(
             QuestionType.Scale,
             (q, _) => (q.Metadata.RangeMin, q.Metadata.RangeMax) = (1, 10),
@@ -226,6 +250,20 @@ public class VoteTests(DatabaseFixture fixture) : DomainTestBase(fixture)
             QuestionType.SecretPairing,
             null,
             (g, _) => new() { SelectedTargetUserIds = [g["bea"], Outsider] }
+        ),
+        ["secret pairing: a pair with yourself when self-votes are off"] = new(
+            QuestionType.SecretPairing,
+            (q, _) => q.Metadata.NoSelfVote = true,
+            (g, _) => new() { SelectedTargetUserIds = [g["ana"], g["bea"]] }
+        ),
+        ["deathmatch: your own team when self-votes are off"] = new(
+            QuestionType.Deathmatch,
+            (q, g) =>
+            {
+                q.Metadata.Teams = [[g["ana"], g["bea"]], [g["carlos"], g["dani"]]];
+                q.Metadata.NoSelfVote = true;
+            },
+            (g, _) => new() { SelectedTargetUserIds = [g["bea"], g["ana"]] }
         ),
         ["deathmatch: not one of the teams"] = new(
             QuestionType.Deathmatch,

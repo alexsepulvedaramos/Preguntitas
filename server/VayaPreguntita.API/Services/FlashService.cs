@@ -213,7 +213,7 @@ public class FlashService(
             .GroupMembers.Where(m => m.GroupId == groupId)
             .Select(m => m.UserId)
             .ToHashSetAsync();
-        if (VotePayload.Validate(dto, flash.Question, memberIds) != null)
+        if (VotePayload.Validate(dto, flash.Question, memberIds, userId) != null)
             return (FlashResult.InvalidVote, null);
 
         var isOpen = flash.ClosesAt > DailyClock.UtcNow(clock);

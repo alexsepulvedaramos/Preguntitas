@@ -1328,6 +1328,8 @@ namespace VayaPreguntita.API.Migrations
 
                             b1.Property<int>("MinSelections");
 
+                            b1.Property<bool>("NoSelfVote");
+
                             b1.Property<int?>("RangeMax");
 
                             b1.Property<int?>("RangeMin");
@@ -1381,6 +1383,8 @@ namespace VayaPreguntita.API.Migrations
                             b1.Property<int>("MaxSelections");
 
                             b1.Property<int>("MinSelections");
+
+                            b1.Property<bool>("NoSelfVote");
 
                             b1.Property<int?>("RangeMax");
 

@@ -18,6 +18,14 @@ public class CreateQuestionDtoValidator : AbstractValidator<CreateQuestionDto>
             .When(question => question.Type != QuestionType.CustomPoll)
             .WithMessage("Only custom poll questions can allow a free-text \"Otro\" answer.");
 
+        // Only questions whose answers are people can forbid voting for yourself (§4.6).
+        RuleFor(question => question.NoSelfVote)
+            .Equal(false)
+            .When(question => !Helpers.QuestionMetadataBuilder.SupportsNoSelfVote(question.Type))
+            .WithMessage(
+                "Only Superlative, Secret Pairing and Deathmatch questions can forbid self-votes."
+            );
+
         RuleForEach(question => question.Options).SetValidator(new CreateOptionDtoValidator());
 
         RuleForEach(question => question.BlacklistedUserIds).GreaterThan(0);

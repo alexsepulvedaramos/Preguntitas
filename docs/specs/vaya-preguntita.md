@@ -193,7 +193,7 @@ Once a group has ≥ 2 members, **every day has a question** — the base pack (
 - After a member votes, they see the **live aggregate** (kept fresh by visibility-aware polling every 30 s plus the refresh button, §10). Results of a still-open question are visible to members who have already voted.
 - **Result visibility model:** on the *live* day you must vote to see results (drives participation). The **history archive is open** in the MVP — any member sees any past day's results, voted or not. *(Rama 39, §17.7: history gated behind participation; a **late vote** unlocks it and counts in the tally, but not for streak, coins or monthly awards. **Done in rama 39** — the archive is no longer open.)*
 - The selector/creator votes too, as a normal member.
-- Self-votes are allowed unless the creator blacklisted the user (Superlative).
+- Self-votes are allowed unless the creator blacklisted the user (Superlative) **or turned on «Nadie puede votarse a sí mismo»** (`QuestionMetadata.NoSelfVote`, release 1.35.0, developer 2026-12-10). The switch is **per question**, set by its creator in «Más opciones», **off by default**, and exists only where the answers are people: **Superlative** (you can't pick yourself — you aren't listed), **Secret Pairing** (no pair that includes you — you aren't listed; skipped in a 2-member group, where the pair always includes you) and **Deathmatch** (you can't vote your own team — it shows disabled with «En esta no puedes votar a tu equipo»). Pack questions and those created before keep allowing it. The server rejects such a vote (`VotePayload.Validate` gets the voter) on the daily vote, the late vote, the vote change and the flash vote.
 
 ### 4.7 `daily/current` response shape (redesigned)
 
@@ -256,6 +256,7 @@ All six types are **in MVP scope** (UI + backend). Metadata is stored in the `Qu
 |---|---|---|
 | `AllowNobody` | `bool` | If `true`, inject a "Nadie" option (sentinel id `0`) |
 | `BlacklistedUserIds` | `List<int>` | Users excluded from being picked |
+| `NoSelfVote` | `bool` | Nobody may pick themselves (§4.6) |
 
 - **Vote:** `{ "SelectedTargetUserId": 42 }` · `0` = "Nadie" (only when `AllowNobody`).
 - **Validation:** reject if the target is blacklisted. Members are resolved dynamically — never store names at creation.
@@ -267,6 +268,7 @@ All six types are **in MVP scope** (UI + backend). Metadata is stored in the `Qu
 | Metadata | Type | Description |
 |---|---|---|
 | `Teams` | `List<List<int>>` | One inner list of user IDs per team (stored via `HasConversion` ↔ JSONB) |
+| `NoSelfVote` | `bool` | Nobody may vote their own team (§4.6) |
 
 - **Vote:** `{ "SelectedTargetUserIds": [1, 2] }` — must match exactly one configured team.
 - **Validation:** a user cannot appear in more than one team; ≥ 2 teams of ≥ 1 member.
@@ -296,6 +298,7 @@ All six types are **in MVP scope** (UI + backend). Metadata is stored in the `Qu
 |---|---|---|
 | `MinSelections` | `int` | 2 |
 | `MaxSelections` | `int` | 2 |
+| `NoSelfVote` | `bool` | No pair may include the voter, from 3 members (§4.6) |
 
 - **Vote:** `{ "SelectedTargetUserIds": [12, 37] }` — exactly 2 distinct active members.
 
@@ -437,6 +440,8 @@ public class QuestionMetadata
     public int MaxSelections { get; set; } = 1;
     // Deathmatch (HasConversion ↔ JSONB)
     public List<List<int>> Teams { get; set; } = [];
+    // Superlative, Secret Pairing, Deathmatch — §4.6 (release 1.35.0)
+    public bool NoSelfVote { get; set; }
 }
 ```
 
@@ -610,7 +615,7 @@ Validators live in `Validators/` (FluentValidation). Vote-payload validation is 
 | Secret Pairing | `MinSelections == MaxSelections == 2` |
 | Custom Poll | `2 ≤ Options ≤ 8`; `1 ≤ MinSelections ≤ MaxSelections ≤ Options.Count`; `AllowOther` is a bool flag |
 | Open Text | text only (3–200 chars); no structured metadata |
-| (all) | `AllowOther` may only be `true` for Custom Poll; question text 3–200 chars |
+| (all) | `AllowOther` may only be `true` for Custom Poll; `NoSelfVote` only for Superlative, Secret Pairing and Deathmatch; question text 3–200 chars |
 
 > The inline-create path of `daily/select` (`NewQuestion`) runs the same FluentValidation as `POST /questions` (chained via `SelectQuestionDtoValidator`).
 
@@ -618,10 +623,10 @@ Validators live in `Validators/` (FluentValidation). Vote-payload validation is 
 
 | Type | Rule |
 |---|---|
-| Superlative | required; not blacklisted; `0` only when `AllowNobody` |
-| Deathmatch | must match exactly one configured team |
+| Superlative | required; not blacklisted; `0` only when `AllowNobody`; not the voter when `NoSelfVote` |
+| Deathmatch | must match exactly one configured team; not the voter's team when `NoSelfVote` |
 | Scale | required; integer in `[RangeMin, RangeMax]` |
-| Secret Pairing | exactly 2 distinct ids; both active members |
+| Secret Pairing | exactly 2 distinct ids; both active members; not the voter when `NoSelfVote` and the group has ≥ 3 members |
 | Custom Poll | total picks (options + optional `FreeText` when `AllowOther`) in `[MinSelections, MaxSelections]`; all ids valid; `FreeText` rejected unless `AllowOther` |
 | Open Text | `FreeText` required, non-empty, ≤ 280 chars |
 
@@ -792,6 +797,7 @@ Start a disposable Postgres (`docker run -p 55432:5432 postgres:15-alpine`), run
 | Guess the chooser (rama 58, release 1.33.0, §17.17): migration `GuessTheChooser` (`AuthorGuess.GuessedCreatorId` → `GuessedUserId`, `FlashEntry.GuessLauncher`, new `FlashGuess` table keyed `(FlashEntryId, UserId)`); `AuthorGuessRules.TargetOf` picks the one guess per question (author when member-written, chooser for `Picked`/`Confirmed`, launcher for a flash with `GuessLauncher`); `AuthorGuessService` runs the same game on either table; `POST flash/{id}/guess` and `/guess/hint`; `CoinReason.FlashGuessCorrect` (23) and `FlashHint` (24); `GuessCorrect` leaves the daily cap; `RaceWon` 10 → 5; `today.decidedByChance`; `FlashStateDto.LauncherHidden` + `Guess`; flash and duel pushes without the launcher's name; `MemberStatsDto.TimesSelector` removed; member card and «Mejor detective» count every kind of guess. Client: `app-author-guess` by kind (and `flashId`), «¿Quién la lanzó?» on the flash card and tab, «Hoy decidió el azar», `app-coin-badge` «+N 🪙» on voting (`app-vote` `reward`, with the streak bonus), choosing (+5), «Me vale esta» (+5) and writing it as selector (+10), hint renamed «Pista». | ✅ — rama 58 |
 | Vote reminder (rama 61, release 1.34.0, §17.18): migration `AddVoteReminder` (`NotificationPreferences.VoteReminder`, `GroupMember.VoteReminderEntryId`); `StreakService.SendPreCloseRemindersAsync` (was `SendDangerRemindersAsync`) sends either the streak-danger push or the new `vote_reminder` push; profile switch «Recordatorio para votar»; `sw.js` merges and expires it | ✅ |
 | Polish pass (rama 56, release 1.34.1, §16): migration `AddUserSeenMarks` (`UserSeenMarks` table) + `SeenMarksService` / `GET`·`PUT users/me/seen` — release notes, one-off hints and the monthly-summary card are "seen" per account (`SeenService` on the client, with a local copy and a one-time hand-over of the old per-device keys); toasts restyled as a card with a glyph tile (§14); press-and-hold to react to a written answer (`LongPressDirective`, `app-reactions trigger="hold"`); the full streak frame at every avatar size (`effects` input removed); a toast after suggesting a question and when creating a group or copying fails; `GroupRouteReuseStrategy` rebuilds the group screens when the `groupId` changes (a push of another group); `sw.js` no longer re-alerts when a vote joins the merged notification | ✅ |
+| No self-votes (release 1.35.0, ahead of rama 68, §4.6): migration `AddNoSelfVote` (model snapshot only — `QuestionMetadata.NoSelfVote` lives in the JSONB metadata, absent = off); `CreateQuestionDto`/`QuestionToVoteDto.NoSelfVote`, validator (only Superlative, Secret Pairing, Deathmatch), `VotePayload.Validate` takes the voter. Client: `app-no-self-vote-switch` (`hlm-switch`) in «Más opciones» of those three types (Secret Pairing and Deathmatch gain the fold); the vote screens hide you (Superlative, Secret Pairing) or disable your team (Deathmatch) with a one-line note | ✅ |
 
 ### Pending (MVP)
 
@@ -886,7 +892,7 @@ Developer decisions (2026-10-12): the invitation QR was built **in parallel with
 | 65 | `feat/share-results` | Share a result and the monthly summary as an image (Web Share); the summary gains "duelist of the month". **Added 2026-11-15; look shown as a prototype first (§14).** |
 | 66 | `feat/group-time-zone` | Per-group IANA time zone logic on the existing `Group.TimeZoneId` (§4.1). **Added 2026-11-15.** |
 | 67 | `feat/ranking-question` | New question type: order a closed list (written by the author, or the group's members) by dragging; results by average position. **Added 2026-11-15; rules and look settled at branch time.** |
-| 68 | `feat/duel-rework` | Duels shown as face-vs-face, "Duelo" as its own entry in the type picker (still a 1-vs-1 Deathmatch underneath), late votes out of the duel result, and the "you can't vote for yourself" option. **Added 2026-11-15; open points in §16.** |
+| 68 | `feat/duel-rework` | Duels shown as face-vs-face, "Duelo" as its own entry in the type picker (still a 1-vs-1 Deathmatch underneath), late votes out of the duel result ~~and the "you can't vote for yourself" option~~ (shipped early in 1.35.0). **Added 2026-11-15; open points in §16.** |
 | 69 | `feat/group-memory-questions` | Questions made from the group's own history: «Un año después» (an old question played again, results compared) and «¿Quién lo dijo?» (from past written answers). **Added 2026-11-15; rules settled at branch time.** |
 | 70 | `feat/weekly-recap` | A light weekly recap next to the monthly summary. **Added 2026-11-15.** |
 | 71 | `feat/achievements` | Trophies that pile up on the profile (§16 "Achievements"). **Added 2026-11-15; the list and the rules need the developer's OK first.** |
@@ -1166,7 +1172,8 @@ From the sweep (2026-11-15), left as they are: the initial bundle is at ~775 kB 
 - ⚪ **Photo / multimedia questions** — rama 74.
 - ⚪ **More weight for the duel** — rama 68. Open: whether team Deathmatch wins count in the record, and whether a question can say if winning it is good or bad.
 - ⚪ **Ranking question type** — rama 67.
-- ⚪ **"You can't vote for yourself"** — rama 68. Open: per question, per group, or both.
+- ✅ **"You can't vote for yourself"** — done ahead of rama 68 (release 1.35.0, developer 2026-12-10): per question, the creator's switch, off by default (§4.6).
+- 🔵 **Create-question redesign + the flash extras on every question** (developer, 2026-12-10, urgent): nobody finds the special options, and the anonymous author, anonymous votes and time capsule should also be offered on daily (pool) questions, not only on flashes. Decided: they cost the same as on a flash (50 🪙 each); an anonymous-author daily question has no «¿Quién la escribió?» and never reveals its author, like an anonymous flash. Proposed (pending the developer's OK): the **author pays when creating** the question with extras (whoever picks it later pays nothing) and gets the coins back if it's deleted, or the extras are removed, before it comes out. The new form is shown first as an artifact prototype (§14 UI gate).
 - ⚪ **Delete my account and my data** — rama 62.
 - ⚪ **Loading times** — rama 31.
 - ⚪ **Bet on the result («porra»)** and **group packs** — ramas 72 and 73; both need a design the developer approves.

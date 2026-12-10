@@ -516,7 +516,7 @@ public class DailyService(
             .Select(m => m.UserId)
             .ToHashSetAsync();
 
-        if (VotePayload.Validate(dto, question, memberIds) != null)
+        if (VotePayload.Validate(dto, question, memberIds, userId) != null)
             return (VoteResult.InvalidPayload, null);
 
         context.Votes.AddRange(VotePayload.Build(dto, question, userId));
@@ -575,7 +575,7 @@ public class DailyService(
             .GroupMembers.Where(m => m.GroupId == groupId)
             .Select(m => m.UserId)
             .ToHashSetAsync();
-        if (VotePayload.Validate(dto, entry.Question, memberIds) != null)
+        if (VotePayload.Validate(dto, entry.Question, memberIds, userId) != null)
             return VoteResult.InvalidPayload;
 
         var votes = VotePayload.Build(dto, entry.Question, userId);

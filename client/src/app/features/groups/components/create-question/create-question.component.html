@@ -47,11 +47,14 @@
     @case (QuestionType.Superlative) {
       <!-- Secondary settings fold away (rama 50) -->
       <app-fold-section [title]="t('createQuestion.moreOptions')" [summary]="moreOptionsSummary()">
-        <app-superlative-create
-          [members]="members()"
-          [(allowNobody)]="allowNobody"
-          [(blacklistedUserIds)]="blacklistedUserIds"
-        />
+        <div class="flex flex-col gap-4">
+          <app-no-self-vote-switch [(value)]="noSelfVote" />
+          <app-superlative-create
+            [members]="members()"
+            [(allowNobody)]="allowNobody"
+            [(blacklistedUserIds)]="blacklistedUserIds"
+          />
+        </div>
       </app-fold-section>
     }
     @case (QuestionType.Deathmatch) {
@@ -60,6 +63,14 @@
       @if (showSelectButton() || flashOnly()) {
         <app-duel-notice [teams]="teams()" [members]="members()" />
       }
+      <app-fold-section [title]="t('createQuestion.moreOptions')" [summary]="moreOptionsSummary()">
+        <app-no-self-vote-switch [(value)]="noSelfVote" />
+      </app-fold-section>
+    }
+    @case (QuestionType.SecretPairing) {
+      <app-fold-section [title]="t('createQuestion.moreOptions')" [summary]="moreOptionsSummary()">
+        <app-no-self-vote-switch [(value)]="noSelfVote" />
+      </app-fold-section>
     }
     @case (QuestionType.Scale) {
       <app-scale-create

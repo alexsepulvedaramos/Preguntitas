@@ -1,9 +1,13 @@
 <div class="flex flex-col gap-1">
+  @if (myTeamIndex() >= 0) {
+    <p class="pb-1 text-xs text-muted-foreground">{{ t('vote.noOwnTeam') }}</p>
+  }
   @for (team of question().teams; track $index; let isLast = $last) {
     <button
       type="button"
       [class]="optionClass($index) + ' py-3'"
       [attr.aria-pressed]="selectedIndex() === $index"
+      [disabled]="$index === myTeamIndex()"
       (click)="select($index)"
     >
       <span class="flex flex-col items-center gap-3 text-center">

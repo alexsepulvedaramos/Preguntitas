@@ -19,6 +19,7 @@ export interface QuestionToVote {
     targetUserId?: number | null;
     allowOther: boolean;
     teams: number[][];
+    noSelfVote?: boolean; // Superlative, Secret Pairing, Deathmatch: nobody votes for themselves (§4.6)
     options: Option[];
 }
 
@@ -34,6 +35,7 @@ export interface CreateQuestion {
     maxSelections?: number | null;
     allowOther: boolean;
     teams: number[][];
+    noSelfVote: boolean;
     options: { text: string }[];
 }
 

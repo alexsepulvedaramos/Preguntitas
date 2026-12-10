@@ -28,9 +28,11 @@ public static class VotePayload
     public static string? Validate(
         CreateVoteDto dto,
         Question question,
-        ISet<int> memberIds
+        ISet<int> memberIds,
+        int voterId
     )
     {
+        var noSelfVote = question.Metadata.NoSelfVote;
         return question.Type switch
         {
             QuestionType.CustomPoll
@@ -71,6 +73,9 @@ public static class VotePayload
                         dto.SelectedTargetUserId!.Value
                     ) => "Selected user is blacklisted.",
 
+            QuestionType.Superlative when noSelfVote && dto.SelectedTargetUserId == voterId =>
+                "You can't vote for yourself in this question.",
+
             QuestionType.Superlative
                 when dto.SelectedTargetUserId != 0
                     && !memberIds.Contains(dto.SelectedTargetUserId!.Value) =>
@@ -91,12 +96,23 @@ public static class VotePayload
             QuestionType.SecretPairing when !dto.SelectedTargetUserIds!.All(memberIds.Contains) =>
                 "Selected users must be group members.",
 
+            // With only two members the pair is forced to include you, so the rule can't apply.
+            QuestionType.SecretPairing
+                when noSelfVote
+                    && memberIds.Count >= 3
+                    && dto.SelectedTargetUserIds!.Contains(voterId) =>
+                "You can't pick a pair that includes you in this question.",
+
             QuestionType.Deathmatch
                 when dto.SelectedTargetUserIds == null
                     || !question.Metadata.Teams.Any(t =>
                         t.OrderBy(id => id)
                             .SequenceEqual(dto.SelectedTargetUserIds.OrderBy(id => id))
                     ) => "Must select a valid team.",
+
+            QuestionType.Deathmatch
+                when noSelfVote && dto.SelectedTargetUserIds!.Contains(voterId) =>
+                "You can't vote for your own team in this question.",
 
             _ => null, // valid
         };

@@ -23,4 +23,8 @@ public class QuestionMetadata
 
     // The Deathmatch
     public List<List<int>> Teams { get; set; } = [];
+
+    // Superlative, Secret Pairing, Deathmatch — the creator's "nobody votes for themselves"
+    // switch: a voter can't pick themselves, a pair that includes them, or their own team (§4.6).
+    public bool NoSelfVote { get; set; }
 }

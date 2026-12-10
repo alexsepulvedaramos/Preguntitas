@@ -1,10 +1,11 @@
-import { Component, inject, input, output, signal } from '@angular/core';
+import { Component, computed, inject, input, output, signal } from '@angular/core';
 
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 
 import { QuestionToVote } from '../../../../core/models/question.model';
 import { CreateVote } from '../../../../core/models/vote.model';
 import { GroupMember } from '../../models/group.models';
+import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nService } from '../../../../core/i18n/i18n.service';
 import { voteOptionClass } from '../vote/vote-option.util';
 import { UserAvatarComponent } from '../../../../shared/components/user-avatar/user-avatar.component';
@@ -23,8 +24,19 @@ export class DeathmatchVoteComponent {
 
   protected readonly selectedIndex = signal<number | null>(null);
 
+  private readonly auth = inject(AuthService);
+  // With "nadie puede votarse a sí mismo" (§4.6) your own team can't be picked.
+  protected readonly myTeamIndex = computed(() => {
+    if (!this.question().noSelfVote) return -1;
+    const myId = Number(this.auth.currentUser()?.id);
+    return this.question().teams.findIndex((team) => team.includes(myId));
+  });
+
   protected optionClass(index: number): string {
-    return voteOptionClass(this.selectedIndex() === index);
+    const base = voteOptionClass(this.selectedIndex() === index);
+    return index === this.myTeamIndex()
+      ? base + ' cursor-not-allowed opacity-60 hover:border-border hover:bg-card'
+      : base;
   }
 
   protected teamMembers(team: number[]): GroupMember[] {
@@ -36,6 +48,7 @@ export class DeathmatchVoteComponent {
   }
 
   select(index: number) {
+    if (index === this.myTeamIndex()) return;
     this.selectedIndex.set(index);
   }
 

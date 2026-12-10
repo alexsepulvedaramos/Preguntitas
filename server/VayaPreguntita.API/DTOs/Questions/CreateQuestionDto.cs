@@ -24,6 +24,9 @@ public class CreateQuestionDto
     // Deathmatch
     public List<List<int>> Teams { get; set; } = [];
 
+    // Superlative, SecretPairing, Deathmatch — nobody may vote for themselves (§4.6)
+    public bool NoSelfVote { get; set; }
+
     // CustomPoll
     public List<CreateOptionDto> Options { get; set; } = [];
 }

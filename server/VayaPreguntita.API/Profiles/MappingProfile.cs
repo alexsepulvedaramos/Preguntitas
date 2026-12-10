@@ -84,6 +84,7 @@ public class MappingProfile : Profile
                 opt => opt.MapFrom(src => src.Metadata.TargetUserId)
             )
             .ForMember(dest => dest.AllowOther, opt => opt.MapFrom(src => src.Metadata.AllowOther))
+            .ForMember(dest => dest.NoSelfVote, opt => opt.MapFrom(src => src.Metadata.NoSelfVote))
             .ForMember(dest => dest.Teams, opt => opt.MapFrom(src => src.Metadata.Teams));
 
         // Basic user info mapping

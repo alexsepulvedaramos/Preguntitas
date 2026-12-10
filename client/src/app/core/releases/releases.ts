@@ -41,6 +41,31 @@ export interface Release {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.35.0',
+    date: '2026-12-10',
+    title: {
+      es: 'Prohibido votarse a uno mismo',
+      en: 'No voting for yourself',
+      de: 'Keine Stimme für dich selbst',
+    },
+    items: [
+      {
+        kind: 'game',
+        glyph: 'lock',
+        title: {
+          es: 'Nadie puede votarse a sí mismo',
+          en: 'Nobody can vote for themselves',
+          de: 'Niemand darf für sich selbst stimmen',
+        },
+        text: {
+          es: 'Al crear una pregunta sobre personas o una de equipos, actívalo en «Más opciones»: cada uno tendrá que votar a otra persona, o a otro equipo si está en uno.',
+          en: 'When you create a question about people or a team one, turn it on under «More options»: everyone has to vote for someone else, or for another team if they are in one.',
+          de: 'Wenn du eine Frage über Personen oder eine Teamfrage erstellst, schalte es unter «Mehr Optionen» ein: Alle müssen für jemand anderen stimmen, oder für ein anderes Team, wenn sie in einem sind.',
+        },
+      },
+    ],
+  },
+  {
     version: '1.34.3',
     date: '2026-11-23',
     title: {

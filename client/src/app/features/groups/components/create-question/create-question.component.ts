@@ -35,6 +35,7 @@ import { CustomPollCreateComponent } from '../custom-poll-create/custom-poll-cre
 import { DuelNoticeComponent } from '../duel-notice/duel-notice.component';
 import { FlashOptionsComponent } from '../flash-options/flash-options.component';
 import { FoldSectionComponent } from '../fold-section/fold-section.component';
+import { NoSelfVoteSwitchComponent } from '../no-self-vote-switch/no-self-vote-switch.component';
 import { GlyphComponent } from '../../../../shared/components/glyph/glyph.component';
 import { CoinTextComponent } from '../../../../shared/components/coin/coin-text.component';
 import { CoinBadgeComponent } from '../../../../shared/components/coin/coin-badge.component';
@@ -57,6 +58,13 @@ const TEXT_MAX_LENGTH = 200;
 // paths: select it for tomorrow (daily/select), just save it to the pool (POST
 // /questions), or pay to launch it right now as a flash question (rama 44, POST flash) —
 // mirrors how app-vote owns its single API call.
+// The types whose answers are people, so voting for yourself is possible (§4.6).
+const NO_SELF_VOTE_TYPES: QuestionType[] = [
+  QuestionType.Superlative,
+  QuestionType.SecretPairing,
+  QuestionType.Deathmatch,
+];
+
 @Component({
   selector: 'app-create-question',
   imports: [
@@ -76,6 +84,7 @@ const TEXT_MAX_LENGTH = 200;
     DuelNoticeComponent,
     FlashOptionsComponent,
     FoldSectionComponent,
+    NoSelfVoteSwitchComponent,
   ],
   providers: [provideIcons({ lucideZap })],
   templateUrl: './create-question.component.html',
@@ -125,10 +134,11 @@ export class CreateQuestionComponent {
   // "Más opciones" (rama 50): only the types with secondary settings get the fold, and its
   // summary says which are on.
   protected readonly hasMoreOptions = computed(
-    () => this.type() === QuestionType.Superlative || this.type() === QuestionType.CustomPoll,
+    () => this.supportsNoSelfVote() || this.type() === QuestionType.CustomPoll,
   );
   protected readonly moreOptionsSummary = computed(() => {
     const on: string[] = [];
+    if (this.supportsNoSelfVote() && this.noSelfVote()) on.push(this.t('createQuestion.noSelfVoteShort'));
     if (this.type() === QuestionType.Superlative) {
       if (this.allowNobody()) on.push(this.t('createQuestion.allowNobodyShort'));
       if (this.blacklistedUserIds().length)
@@ -187,6 +197,9 @@ export class CreateQuestionComponent {
   protected readonly minSelections = signal(1);
   protected readonly maxSelections = signal(1);
   protected readonly allowOther = signal(false);
+  // "Nadie puede votarse a sí mismo" (§4.6) — kept across type changes, sent only where it applies
+  protected readonly noSelfVote = signal(false);
+  protected readonly supportsNoSelfVote = computed(() => NO_SELF_VOTE_TYPES.includes(this.type()));
 
   protected readonly typeTouched = signal(false);
   protected readonly submitting = signal(false);
@@ -362,6 +375,7 @@ export class CreateQuestionComponent {
             : null,
       allowOther: type === QuestionType.CustomPoll ? this.allowOther() : false,
       teams: type === QuestionType.Deathmatch ? this.teams() : [],
+      noSelfVote: this.supportsNoSelfVote() && this.noSelfVote(),
       options:
         type === QuestionType.CustomPoll
           ? this.options()

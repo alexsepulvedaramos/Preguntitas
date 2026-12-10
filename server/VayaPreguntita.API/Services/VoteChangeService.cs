@@ -110,7 +110,7 @@ public class VoteChangeService(
             .GroupMembers.Where(m => m.GroupId == groupId)
             .Select(m => m.UserId)
             .ToHashSetAsync();
-        if (VotePayload.Validate(dto, question, memberIds) != null)
+        if (VotePayload.Validate(dto, question, memberIds, userId) != null)
             return VoteChangeResult.InvalidVote;
 
         try

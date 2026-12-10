@@ -7,6 +7,10 @@ using VayaPreguntita.API.Enums;
 
 public static class QuestionMetadataBuilder
 {
+    // The types whose answers are people, so voting for yourself is possible (§4.6).
+    public static bool SupportsNoSelfVote(QuestionType type) =>
+        type is QuestionType.Superlative or QuestionType.SecretPairing or QuestionType.Deathmatch;
+
     public static QuestionMetadata Build(CreateQuestionDto dto)
     {
         var metadata = new QuestionMetadata();
@@ -37,6 +41,8 @@ public static class QuestionMetadataBuilder
         {
             metadata.Teams = dto.Teams ?? [];
         }
+
+        metadata.NoSelfVote = dto.NoSelfVote && SupportsNoSelfVote(dto.Type);
 
         return metadata;
     }
