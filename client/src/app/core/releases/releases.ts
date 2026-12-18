@@ -77,6 +77,14 @@ export const RELEASES: readonly Release[] = [
           de: 'Die anderen sehen deine Serie ab dem dritten Tag in Folge, und erst ab dann gibt es auch die Krone. Bei einem oder zwei Tagen siehst nur du sie. In den Gruppeninfos stehen die Mitglieder nach Serienlänge geordnet, die längste zuerst.',
         },
       },
+      {
+        kind: 'polish',
+        text: {
+          es: 'Al crear una pregunta con un texto largo, el segundo paso ya no se sale de la pantalla.',
+          en: 'Creating a question with a long text, the second step no longer spills off the screen.',
+          de: 'Beim Erstellen einer Frage mit langem Text ragt der zweite Schritt nicht mehr über den Bildschirm hinaus.',
+        },
+      },
     ],
   },
   {

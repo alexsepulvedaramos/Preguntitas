@@ -69,6 +69,8 @@ type PayAction = 'select' | 'save' | 'flash';
 
 @Component({
   selector: 'app-create-question',
+  // Never wider than where it's placed: the step-2 summary keeps the question on one line.
+  host: { class: 'block min-w-0' },
   imports: [
     NgTemplateOutlet,
     CoinTextComponent,
