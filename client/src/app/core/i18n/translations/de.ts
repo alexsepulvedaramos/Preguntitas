@@ -217,7 +217,7 @@ export const de: Translation = {
     tierRange: '{min}–{max} Tage',
     tierFrom: '{min} Tage oder mehr',
     crownTitle: 'Die Krone',
-    crownText: 'Wer die längste Serie der Gruppe hat, trägt die Krone auf allen Avataren in dieser Gruppe. Bei Gleichstand bekommt sie, wer diese Zahl zuerst erreicht hat.',
+    crownText: 'Wer die längste Serie der Gruppe hat, trägt die Krone auf allen Avataren in dieser Gruppe. Die anderen sehen deine Serie ab dem dritten Tag, und erst ab dann gibt es auch die Krone. Bei Gleichstand bekommt sie, wer diese Zahl zuerst erreicht hat.',
     dangerText: 'Wenn du eine Serie hast und noch nicht abgestimmt hast, erinnern wir dich ein paar Stunden bevor die Frage schließt, damit du sie nicht verlierst.',
     freezeTitle: 'Serienschutz',
     freezeText: 'Kannst du an einem Tag nicht abstimmen, rettet ein Serienschutz deine Serie: Er wird automatisch verbraucht, und der Tag zählt weder dazu, noch bricht er sie. Jeden Monat bekommst du in jeder Gruppe einen geschenkt, mit Münzen kannst du mehr kaufen (bis zu 2 gleichzeitig) und sie anderen Mitgliedern über ihre Karte schenken. Verlierst du eine Serie ohne Schutz, kannst du sie reparieren, bis die nächste Frage schließt.',

@@ -299,7 +299,7 @@ public class AuthorGuessTests(DatabaseFixture fixture) : DomainTestBase(fixture)
         await GuessAsync(group, "ana", group["bea"]);
 
         await using var db = NewContext();
-        var stats = await NewStreakService(db).GetMemberStatsAsync(group.Id, group["ana"]);
+        var stats = await NewStreakService(db).GetMemberStatsAsync(group.Id, group["ana"], group["ana"]);
 
         stats!.GuessesMade.Should().Be(1);
         stats.GuessesCorrect.Should().Be(1);

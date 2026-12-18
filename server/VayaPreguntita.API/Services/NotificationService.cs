@@ -189,14 +189,16 @@ public class NotificationService(
                 ));
         });
 
-    public Task SendUserVotedAsync(int groupId, int voterUserId, string groupName, string voterUsername) =>
+    public Task SendUserVotedAsync(int groupId, int voterUserId, string groupName, string? voterUsername) =>
         RunLoggedAsync("user_voted", groupId, async context =>
         {
             var recipients = await GetEligibleMembersAsync(context, groupId, excludeUserId: voterUserId, pref => pref.UserVoted);
             await SendLocalizedAsync(context, recipients, VotedTtl, lang =>
                 BuildPayload(
                     groupName,
-                    ServerText.Push.UserVotedBody(lang, voterUsername),
+                    voterUsername == null
+                        ? ServerText.Push.SomeoneVotedBody(lang)
+                        : ServerText.Push.UserVotedBody(lang, voterUsername),
                     groupId, groupName, "user_voted", lang, actor: voterUsername
                 ));
         });

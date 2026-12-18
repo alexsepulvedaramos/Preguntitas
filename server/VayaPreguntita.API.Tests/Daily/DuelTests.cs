@@ -158,7 +158,7 @@ public class DuelTests(DatabaseFixture fixture) : DomainTestBase(fixture)
     private async Task<MemberStatsDto> StatsAsync(SeededGroup group, string member)
     {
         await using var db = NewContext();
-        return (await NewStreakService(db).GetMemberStatsAsync(group.Id, group[member]))!;
+        return (await NewStreakService(db).GetMemberStatsAsync(group.Id, group[member], group[member]))!;
     }
 
     [Fact]

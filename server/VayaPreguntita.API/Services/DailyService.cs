@@ -544,8 +544,14 @@ public class DailyService(
 
         var group = await context.Groups.FindAsync(groupId);
         var voter = await context.Users.FindAsync(userId);
-        if (group != null && voter != null && !question.Metadata.AnonymousVotes)
-            _ = notificationService.SendUserVotedAsync(groupId, userId, group.Name, voter.Username);
+        // With anonymous votes the push still goes out, without the name (§17.20).
+        if (group != null && voter != null)
+            _ = notificationService.SendUserVotedAsync(
+                groupId,
+                userId,
+                group.Name,
+                question.Metadata.AnonymousVotes ? null : voter.Username
+            );
 
         var results = await CalculateResultsAsync(question);
         QuestionExtras.Apply(results, openEntry, userId, DailyClock.UtcNow(clock));

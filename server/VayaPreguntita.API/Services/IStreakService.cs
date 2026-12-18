@@ -13,14 +13,16 @@ public interface IStreakService
     // Called right after a vote is stored. Returns the before/after streak for the celebration.
     Task<StreakUpdateDto> RegisterVoteAsync(int groupId, int userId, DailyEntry openEntry);
 
-    // userId → effective current streak, for every member of the group.
-    Task<Dictionary<int, int>> GetEffectiveStreaksAsync(int groupId);
+    // userId → the streak the viewer is shown for every member of the group: below 3 days
+    // only the member themself sees it, and on a day with anonymous votes today's vote shows
+    // to others only once the cycle closes.
+    Task<Dictionary<int, VisibleStreak>> GetVisibleStreaksAsync(int groupId, int viewerId);
 
     // groupId → the user's effective current streak, for every group they belong to.
     Task<Dictionary<int, int>> GetMyEffectiveStreaksByGroupAsync(int userId);
 
-    // The member holding the group's best current streak (ties: whoever reached it first);
-    // null when nobody has a streak.
+    // The member holding the group's best current streak, from 3 days (ties: whoever reached
+    // it first); null when nobody has one. Counts streaks as others see them.
     Task<int?> GetCrownHolderAsync(int groupId);
 
     Task<MyStreakDto> GetMyStreakAsync(int groupId, int userId);
@@ -43,7 +45,8 @@ public interface IStreakService
     // Buys back a streak lost in the last closed cycle (or uses an owned repair).
     Task<StreakPurchaseResult> RepairAsync(int groupId, int userId, bool useOwned = false);
 
-    Task<MemberStatsDto?> GetMemberStatsAsync(int groupId, int userId);
+    // A member's card as the viewer sees it (see GetVisibleStreaksAsync).
+    Task<MemberStatsDto?> GetMemberStatsAsync(int groupId, int userId, int viewerId);
 
     // The user's own stats in each of their groups (profile card).
     Task<List<MemberStatsDto>> GetUserGroupStatsAsync(int userId);

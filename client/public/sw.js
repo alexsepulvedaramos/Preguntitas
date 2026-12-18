@@ -78,6 +78,7 @@ const TEXT = {
     flashAnonymous: 'Pregunta flash anónima',
     summary: 'Ya está el resumen del mes',
     voted: (names, count) => `${names} ${count === 1 ? 'ha' : 'han'} votado`,
+    votedAnonymously: (count) => (count === 1 ? 'Alguien ha votado' : `Han votado ${count} personas`),
     messages: (count, names) => `${count} mensajes nuevos de ${names}`,
     reacted: (names, count) => `${names} ${count === 1 ? 'ha' : 'han'} reaccionado a lo tuyo`,
     and: 'y',
@@ -90,6 +91,7 @@ const TEXT = {
     flashAnonymous: 'Anonymous flash question',
     summary: 'Your monthly summary is here',
     voted: (names) => `${names} voted`,
+    votedAnonymously: (count) => (count === 1 ? 'Someone voted' : `${count} people voted`),
     messages: (count, names) => `${count} new messages from ${names}`,
     reacted: (names) => `${names} reacted to yours`,
     and: 'and',
@@ -102,6 +104,7 @@ const TEXT = {
     flashAnonymous: 'Anonyme Blitzfrage',
     summary: 'Dein Monatsrückblick ist da',
     voted: (names, count) => `${names} ${count === 1 ? 'hat' : 'haben'} abgestimmt`,
+    votedAnonymously: (count) => (count === 1 ? 'Jemand hat abgestimmt' : `${count} Leute haben abgestimmt`),
     messages: (count, names) => `${count} neue Nachrichten von ${names}`,
     reacted: (names, count) => `${names} ${count === 1 ? 'hat' : 'haben'} auf deine Beiträge reagiert`,
     and: 'und',
@@ -145,8 +148,12 @@ function summarize(events, text) {
   // Time capsules (rama 50, §17.19): each opened one keeps its own text.
   events.filter((e) => e.kind === 'flash_capsule_opened' || e.kind === 'daily_capsule_opened').forEach((e) => lines.push(`⏳ ${e.body}`));
 
-  const voters = unique(events.filter((e) => e.kind === 'user_voted').map((e) => e.actor));
+  const votes = events.filter((e) => e.kind === 'user_voted');
+  const voters = unique(votes.map((e) => e.actor));
   if (voters.length) lines.push(`🗳️ ${text.voted(listNames(voters, text), voters.length)}`);
+  // Votes on a question with anonymous votes (§17.20) come without a name: only counted.
+  const anonymousVotes = votes.filter((e) => !e.actor).length;
+  if (anonymousVotes) lines.push(`🗳️ ${text.votedAnonymously(anonymousVotes)}`);
 
   const messages = events.filter((e) => e.kind === 'new_message');
   if (messages.length === 1) {

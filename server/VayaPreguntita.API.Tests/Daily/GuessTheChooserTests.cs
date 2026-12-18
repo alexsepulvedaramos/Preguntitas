@@ -325,7 +325,7 @@ public class GuessTheChooserTests(DatabaseFixture fixture) : DomainTestBase(fixt
         await GuessFlashAsync(group, "bea", flashId, "ana");
 
         await using var db = NewContext();
-        var stats = await NewStreakService(db).GetMemberStatsAsync(group.Id, group["bea"]);
+        var stats = await NewStreakService(db).GetMemberStatsAsync(group.Id, group["bea"], group["bea"]);
 
         stats!.GuessesMade.Should().Be(1);
         stats.GuessesCorrect.Should().Be(1);

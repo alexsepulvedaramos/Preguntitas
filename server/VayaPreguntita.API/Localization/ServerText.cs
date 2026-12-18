@@ -476,6 +476,12 @@ public static class ServerText
             $"{voter} has voted. What did they pick? 🗳️",
             $"{voter} hat abgestimmt. Was wohl die Antwort ist? 🗳️");
 
+        // On a question with anonymous votes (§17.20).
+        public static string SomeoneVotedBody(string lang) => Pick(lang,
+            "Alguien ha votado. La respuesta es anónima 🗳️",
+            "Someone has voted. The answer is anonymous 🗳️",
+            "Jemand hat abgestimmt. Die Antwort ist anonym 🗳️");
+
         public static string StreakDangerTitle(string lang) => Pick(lang,
             "🔥 ¡Tu racha está en peligro!",
             "🔥 Your streak is in danger!",

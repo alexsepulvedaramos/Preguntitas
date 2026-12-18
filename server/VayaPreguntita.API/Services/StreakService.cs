@@ -70,11 +70,16 @@ public class StreakService(
         var isNewRecord = current > member.User.HighestStreakEver;
         member.User.HighestStreakEver = Math.Max(member.User.HighestStreakEver, current);
 
-        if (current >= StreakTiers.All[0].MinDays)
+        // With anonymous votes (§17.20) nothing others can see changes before the cycle
+        // closes: the frame switch waits for CloseCycleAsync, and there's no chat message.
+        var anonymousVotes = openEntry.Question?.Metadata.AnonymousVotes == true;
+        if (current >= StreakTiers.All[0].MinDays && !anonymousVotes)
             ApplyStreakFrameOnce(member.User);
 
         // Body keeps the Spanish text; readers get it in their own language (ChatService).
-        var chatBody = StreakTiers.ChatMessage(AppLanguages.Default, member.User.Username, current);
+        var chatBody = anonymousVotes
+            ? null
+            : StreakTiers.ChatMessage(AppLanguages.Default, member.User.Username, current);
         if (chatBody != null)
             context.ChatMessages.Add(
                 new ChatMessage
@@ -95,11 +100,11 @@ public class StreakService(
     // ==========================================
     // READS
     // ==========================================
-    public async Task<Dictionary<int, int>> GetEffectiveStreaksAsync(int groupId)
+    public async Task<Dictionary<int, VisibleStreak>> GetVisibleStreaksAsync(int groupId, int viewerId)
     {
-        var (openId, previousId) = await GetLastTwoActivatedEntryIdsAsync(groupId);
+        var open = await GetOpenCycleAsync(groupId);
         var members = await context.GroupMembers.Where(m => m.GroupId == groupId).ToListAsync();
-        return members.ToDictionary(m => m.UserId, m => Effective(m, openId, previousId));
+        return members.ToDictionary(m => m.UserId, m => Visible(m, open, viewerId));
     }
 
     public async Task<Dictionary<int, int>> GetMyEffectiveStreaksByGroupAsync(int userId)
@@ -134,22 +139,30 @@ public class StreakService(
 
     public async Task<int?> GetCrownHolderAsync(int groupId)
     {
-        var (openId, previousId) = await GetLastTwoActivatedEntryIdsAsync(groupId);
+        // The crown is the same for everyone, so it goes by the streaks as others see them
+        // (from 3 days, today's anonymous votes not counted yet, §17.20).
+        var open = await GetOpenCycleAsync(groupId);
         var members = await context.GroupMembers.Where(m => m.GroupId == groupId).ToListAsync();
         var streaks = members
-            .Select(m => (member: m, streak: Effective(m, openId, previousId)))
-            .Where(x => x.streak > 0)
+            .Select(m => (member: m, visible: Visible(m, open, viewerId: null)))
+            .Where(x => x.visible.Current > 0)
             .ToList();
         if (streaks.Count == 0)
             return null;
 
-        var top = streaks.Max(x => x.streak);
-        var tied = streaks.Where(x => x.streak == top).Select(x => x.member).ToList();
-        if (tied.Count == 1)
-            return tied[0].UserId;
+        var top = streaks.Max(x => x.visible.Current);
+        var tiedRows = streaks.Where(x => x.visible.Current == top).ToList();
+        if (tiedRows.Count == 1)
+            return tiedRows[0].member.UserId;
 
         // Tie: whoever reached that streak first, i.e. cast the vote that got them there earliest.
-        var entryIds = tied.Select(m => m.LastStreakEntryId!.Value).Distinct().ToList();
+        // A hidden vote of today's didn't get them there: the previous cycle's did.
+        var reachedAt = tiedRows.ToDictionary(
+            x => x.member.UserId,
+            x => x.visible.HidesTodaysVote ? open.PreviousId!.Value : x.member.LastStreakEntryId!.Value
+        );
+        var tied = tiedRows.Select(x => x.member).ToList();
+        var entryIds = reachedAt.Values.Distinct().ToList();
         var questionByEntry = await context
             .DailyEntries.Where(d => entryIds.Contains(d.Id))
             .ToDictionaryAsync(d => d.Id, d => d.QuestionId);
@@ -164,7 +177,7 @@ public class StreakService(
         return tied
             .OrderBy(m =>
                 voteTimes.FirstOrDefault(v =>
-                    v.UserId == m.UserId && v.QuestionId == questionByEntry[m.LastStreakEntryId!.Value]
+                    v.UserId == m.UserId && v.QuestionId == questionByEntry[reachedAt[m.UserId]]
                 )?.At ?? DateTime.MaxValue
             )
             .ThenBy(m => m.JoinedAt)
@@ -230,6 +243,9 @@ public class StreakService(
             .Select(d => d.Id)
             .Take(2)
             .ToListAsync();
+        if (closedIds.Count == 0)
+            return;
+        await ApplyDeferredFramesAsync(groupId, closedIds[0]);
         if (closedIds.Count < 2)
             return; // no streak can span the closed cycle yet
 
@@ -261,6 +277,32 @@ public class StreakService(
                 member.LostStreakEntryId = closedId;
             }
         }
+        await context.SaveChangesAsync();
+    }
+
+    // The switch to the streak frame that a vote on a question with anonymous votes held back
+    // (RegisterVoteAsync) happens once that cycle closes, together for everyone (§17.20).
+    private async Task ApplyDeferredFramesAsync(int groupId, int closedId)
+    {
+        var anonymous = await context
+            .DailyEntries.Where(d => d.Id == closedId)
+            .Select(d => d.Question.Metadata.AnonymousVotes)
+            .FirstOrDefaultAsync();
+        if (!anonymous)
+            return;
+
+        var reached = await context
+            .GroupMembers.Include(m => m.User)
+            .Where(m =>
+                m.GroupId == groupId
+                && m.LastStreakEntryId == closedId
+                && m.CurrentStreak >= StreakTiers.All[0].MinDays
+                && !m.User.StreakFrameAutoApplied
+            )
+            .ToListAsync();
+        if (reached.Count == 0)
+            return;
+        reached.ForEach(m => ApplyStreakFrameOnce(m.User));
         await context.SaveChangesAsync();
     }
 
@@ -371,7 +413,7 @@ public class StreakService(
         await context.SaveChangesAsync();
     }
 
-    public async Task<MemberStatsDto?> GetMemberStatsAsync(int groupId, int userId)
+    public async Task<MemberStatsDto?> GetMemberStatsAsync(int groupId, int userId, int viewerId)
     {
         var member = await context
             .GroupMembers.Include(m => m.User)
@@ -387,6 +429,12 @@ public class StreakService(
             .Distinct()
             .ToListAsync();
         var voted = votedQuestionIds.ToHashSet();
+
+        // Today's vote on a question with anonymous votes shows to others once it closes (§17.20).
+        var open = await GetOpenCycleAsync(groupId);
+        var visible = Visible(member, open, viewerId);
+        if (visible.HidesTodaysVote && entries.Count > 0)
+            voted.Remove(entries[^1].QuestionId);
 
         // An entry counts towards participation if its cycle was still open when the member
         // joined. The open entry counts only once voted, so not having voted yet today
@@ -420,9 +468,7 @@ public class StreakService(
                 .ToListAsync()
         );
 
-        var openId = entries.Count > 0 ? entries[^1].Id : (int?)null;
-        var previousId = entries.Count > 1 ? entries[^2].Id : (int?)null;
-        var duels = await GetDuelRecordAsync(groupId, userId, openId);
+        var duels = await GetDuelRecordAsync(groupId, userId, open.OpenId);
 
         return new MemberStatsDto
         {
@@ -432,10 +478,13 @@ public class StreakService(
             Username = member.User.Username,
             AvatarUrl = member.User.AvatarUrl,
             FrameColor = member.User.FrameColor,
-            CurrentStreak = Effective(member, openId, previousId),
-            BestStreak = member.BestStreak,
+            CurrentStreak = visible.Current,
+            BestStreak = visible.VisibleBest(member.BestStreak),
             HasCrown = await GetCrownHolderAsync(groupId) == userId,
-            Title = StreakTiers.DisplayedTitle(member.User.HighestStreakEver, member.User.SelectedTitleKey),
+            Title = StreakTiers.DisplayedTitle(
+                visible.VisibleHighestEver(member.User.HighestStreakEver),
+                member.User.SelectedTitleKey
+            ),
             Look = DTOs.Shop.LookDto.From(member.User),
             JoinedAt = member.JoinedAt,
             TotalVotes = voted.Count,
@@ -520,7 +569,7 @@ public class StreakService(
         var stats = new List<MemberStatsDto>();
         foreach (var groupId in groupIds)
         {
-            var s = await GetMemberStatsAsync(groupId, userId);
+            var s = await GetMemberStatsAsync(groupId, userId, viewerId: userId);
             if (s != null)
                 stats.Add(s);
         }
@@ -743,6 +792,39 @@ public class StreakService(
         member.LastStreakEntryId is int last && (last == openId || last == previousId)
             ? member.CurrentStreak
             : 0;
+
+    // The open entry, the one before it and whether the open one has anonymous votes.
+    private sealed record OpenCycle(int? OpenId, int? PreviousId, bool AnonymousVotes);
+
+    private async Task<OpenCycle> GetOpenCycleAsync(int groupId)
+    {
+        var rows = await context
+            .DailyEntries.Where(d => d.GroupId == groupId && d.ActivatedAt != null)
+            .OrderByDescending(d => d.Date)
+            .Select(d => new { d.Id, d.Question.Metadata.AnonymousVotes })
+            .Take(2)
+            .ToListAsync();
+        return new OpenCycle(
+            rows.Count > 0 ? rows[0].Id : null,
+            rows.Count > 1 ? rows[1].Id : null,
+            rows.Count > 0 && rows[0].AnonymousVotes
+        );
+    }
+
+    // The streak a viewer is shown (§17.20). The member sees their own as it is. Others see
+    // it without today's vote when today's question has anonymous votes (it shows once the
+    // cycle closes, for everyone at once), and not at all below 3 days. viewerId null = how
+    // everyone else sees it (the crown).
+    private static VisibleStreak Visible(GroupMember member, OpenCycle open, int? viewerId)
+    {
+        var stored = Effective(member, open.OpenId, open.PreviousId);
+        if (member.UserId == viewerId)
+            return new VisibleStreak(stored, false, stored);
+
+        var hidesToday = open.AnonymousVotes && stored > 0 && member.LastStreakEntryId == open.OpenId;
+        var shown = hidesToday ? stored - 1 : stored;
+        return new VisibleStreak(shown >= VisibleStreak.MinShownToOthers ? shown : 0, hidesToday, stored);
+    }
 
     // Walks the group's activated entries in order. The open entry can still be voted
     // on, so an unvoted open entry doesn't reset the streak.

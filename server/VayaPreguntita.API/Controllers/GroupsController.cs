@@ -126,7 +126,7 @@ public class GroupsController(
         if (!hasAccess)
             return Forbid();
 
-        var stats = await streakService.GetMemberStatsAsync(groupId, memberId);
+        var stats = await streakService.GetMemberStatsAsync(groupId, memberId, viewerId: userId);
         return stats == null ? NotFound() : Ok(stats);
     }
 

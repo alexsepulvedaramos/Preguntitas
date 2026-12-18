@@ -218,7 +218,7 @@ export const es = {
     tierRange: '{min}–{max} días',
     tierFrom: '{min} días o más',
     crownTitle: 'La corona',
-    crownText: 'Quien lleve la racha más larga del grupo lleva la corona en todos sus avatares dentro del grupo. Si hay empate, se la queda quien llegó antes a ese número.',
+    crownText: 'Quien lleve la racha más larga del grupo lleva la corona en todos sus avatares dentro del grupo. Los demás ven tu racha a partir del tercer día, y la corona también se gana desde ahí. Si hay empate, se la queda quien llegó antes a ese número.',
     dangerText: 'Si tienes racha y aún no has votado, te avisamos unas horas antes de que cierre la pregunta, para que no la pierdas.',
     freezeTitle: 'Congelaciones',
     freezeText: 'Si un día no puedes votar, una congelación salva tu racha: se gasta sola y ese día ni suma ni la rompe. Cada mes recibes una gratis en cada grupo, puedes comprar más con monedas (hasta tener 2) y regalárselas a otros miembros desde su ficha. Si pierdes una racha sin congelación, puedes repararla hasta que cierre la siguiente pregunta.',

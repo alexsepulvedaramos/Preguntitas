@@ -295,7 +295,7 @@ public class GroupsService(
             .ProjectTo<GroupMemberDto>(mapper.ConfigurationProvider)
             .ToListAsync();
 
-        var streaks = await streakService.GetEffectiveStreaksAsync(groupId);
+        var streaks = await streakService.GetVisibleStreaksAsync(groupId, currentUserId);
         var crownHolder = await streakService.GetCrownHolderAsync(groupId);
         var memberIds = members.Select(m => m.Id).ToList();
         var titles = await context
@@ -312,11 +312,13 @@ public class GroupsService(
         foreach (var m in members)
         {
             m.IsCurrentUser = m.Id == currentUserId;
-            m.CurrentStreak = streaks.GetValueOrDefault(m.Id);
+            var streak = streaks.GetValueOrDefault(m.Id);
+            m.CurrentStreak = streak?.Current ?? 0;
             m.HasCrown = m.Id == crownHolder;
             if (titles.TryGetValue(m.Id, out var t))
             {
-                m.Title = StreakTiers.DisplayedTitle(t.HighestStreakEver, t.SelectedTitleKey);
+                var highest = streak?.VisibleHighestEver(t.HighestStreakEver) ?? t.HighestStreakEver;
+                m.Title = StreakTiers.DisplayedTitle(highest, t.SelectedTitleKey);
                 m.Look = LookDto.From(t.RingSkinKey, t.PlateKey);
             }
         }
