@@ -87,7 +87,7 @@
       </h2>
 
       <ul class="flex flex-col gap-2">
-        @for (member of members(); track member.id) {
+        @for (member of membersByStreak(); track member.id) {
           <li class="flex items-center gap-3 py-2">
             <!-- Avatar + name: opens the member card (rama 19) -->
             <button

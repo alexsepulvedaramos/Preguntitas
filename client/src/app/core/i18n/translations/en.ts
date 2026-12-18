@@ -217,7 +217,7 @@ export const en: Translation = {
     tierRange: '{min}–{max} days',
     tierFrom: '{min} days or more',
     crownTitle: 'The crown',
-    crownText: 'Whoever has the longest streak in the group wears the crown on all their avatars in that group. If there’s a tie, it goes to whoever reached that number first.',
+    crownText: 'Whoever has the longest streak in the group wears the crown on all their avatars in that group. Others see your streak from day three, and that’s also when the crown can be won. If there’s a tie, it goes to whoever reached that number first.',
     dangerText: 'If you have a streak and haven’t voted yet, we’ll remind you a few hours before the question closes so you don’t lose it.',
     freezeTitle: 'Freezes',
     freezeText: 'If you can’t vote one day, a freeze saves your streak: it’s used automatically and that day neither adds to it nor breaks it. You get a free one every month in each group, can buy more with coins (up to 2 at a time) and gift them to other members from their card. If you lose a streak without a freeze, you can repair it until the next question closes.',

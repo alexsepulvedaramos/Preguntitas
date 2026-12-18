@@ -91,6 +91,10 @@ export class GroupSettingsComponent implements OnInit {
 
   protected readonly group = signal<GroupResponse | null>(null);
   protected readonly members = signal<GroupMember[]>([]);
+  // Longest streak first (§17.20); ties keep the join order the server sends.
+  protected readonly membersByStreak = computed(() =>
+    [...this.members()].sort((a, b) => b.currentStreak - a.currentStreak)
+  );
   protected readonly packs = signal<Pack[]>([]);
   protected readonly loading = signal(true);
   protected readonly error = signal<TranslationKey | null>(null);

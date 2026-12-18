@@ -24,7 +24,8 @@ public interface INotificationService
     // "Resumen del mes" (§17.12): every member, when last month's summary is ready.
     Task SendMonthlySummaryAsync(int groupId, string groupName, DateOnly month);
     Task SendDailyCapsuleOpenedAsync(int groupId, string groupName, DateOnly date, string questionText);
-    Task SendUserVotedAsync(int groupId, int voterUserId, string groupName, string voterUsername);
+    // voterUsername null: the question has anonymous votes, so the push says «Alguien ha votado».
+    Task SendUserVotedAsync(int groupId, int voterUserId, string groupName, string? voterUsername);
     // Only to members who have voted the question (rama 49): the chat is locked for the rest.
     Task SendNewMessageAsync(int groupId, int questionId, int senderUserId, string groupName, string senderUsername, string messagePreview);
     // Caller has already checked the user's StreakDanger preference, lead time and group mute.

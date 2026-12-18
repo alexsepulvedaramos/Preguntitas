@@ -117,7 +117,9 @@ public class QuestionExtrasTests(DatabaseFixture fixture) : DomainTestBase(fixtu
             status.Today.VoterIds.Should().BeEmpty();
             status.Today.VoteCount.Should().Be(1);
         }
-        Notifications.Verify(n => n.SendUserVotedAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+        // The «has voted» push still goes out, without the name (§17.20).
+        Notifications.Verify(n => n.SendUserVotedAsync(group.Id, group["bea"], It.IsAny<string>(), null), Times.Once);
+        Notifications.Verify(n => n.SendUserVotedAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<string>(), It.IsNotNull<string>()), Times.Never);
 
         Clock.SetLocal(Today.AddDays(30), DailyTime.AddMinutes(2));
         await TickAsync();

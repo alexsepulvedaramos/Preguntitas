@@ -41,6 +41,45 @@ export interface Release {
 
 export const RELEASES: readonly Release[] = [
   {
+    version: '1.36.0',
+    date: '2026-12-18',
+    title: {
+      es: 'Votos anónimos de verdad',
+      en: 'Truly anonymous votes',
+      de: 'Wirklich anonyme Stimmen',
+    },
+    items: [
+      {
+        kind: 'game',
+        glyph: 'secretVotes',
+        title: {
+          es: 'Tu racha ya no delata tu voto anónimo',
+          en: 'Your streak no longer gives away an anonymous vote',
+          de: 'Deine Serie verrät keine anonyme Stimme mehr',
+        },
+        text: {
+          es: 'Si la pregunta del día tiene votos anónimos, las rachas de todos cambian a la vez cuando se cierra el día, y no sale ningún mensaje de racha en el chat. Tu celebración la sigues viendo al votar. El aviso dice «Alguien ha votado», sin nombre.',
+          en: 'When the day’s question has anonymous votes, everyone’s streak changes at the same time when the day closes, and no streak message appears in the chat. You still see your own celebration when you vote. The notification says «Someone has voted», with no name.',
+          de: 'Hat die Tagesfrage anonyme Stimmen, ändern sich alle Serien gleichzeitig, wenn der Tag endet, und im Chat erscheint keine Serien-Nachricht. Deine eigene Feier siehst du weiterhin beim Abstimmen. Die Mitteilung lautet «Jemand hat abgestimmt», ohne Namen.',
+        },
+      },
+      {
+        kind: 'game',
+        glyph: 'streak',
+        title: {
+          es: 'Las rachas se ven desde el tercer día',
+          en: 'Streaks show from day three',
+          de: 'Serien sind ab dem dritten Tag zu sehen',
+        },
+        text: {
+          es: 'Los demás ven tu racha a partir del tercer día seguido, y la corona también se gana desde ahí. Con uno o dos días solo la ves tú. En la información del grupo, los miembros salen ordenados de la racha más larga a la más corta.',
+          en: 'Others see your streak from your third day in a row, and that’s also when the crown can be won. With one or two days, only you see it. In the group info, members are listed from the longest streak to the shortest.',
+          de: 'Die anderen sehen deine Serie ab dem dritten Tag in Folge, und erst ab dann gibt es auch die Krone. Bei einem oder zwei Tagen siehst nur du sie. In den Gruppeninfos stehen die Mitglieder nach Serienlänge geordnet, die längste zuerst.',
+        },
+      },
+    ],
+  },
+  {
     version: '1.35.0',
     date: '2026-12-10',
     title: {
